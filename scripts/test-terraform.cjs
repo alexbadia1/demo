@@ -84,7 +84,8 @@ assert.match(standard.terraformConfig, /vpc_id = aws_vpc.node_vpc.id/);
 assert.equal(standard.omitted.length, 1);
 assert.equal(compileGraph(graph(Object.fromEntries(Object.entries(direct.nodes).reverse()), [...direct.edges].reverse())).terraformConfig, standard.terraformConfig);
 
-for (const [index, template] of Object.values(AWS_TEMPLATES).entries()) {
+for (const [index, key] of ['S3', 'S3+CloudFront', 'S3+CloudFront+Route53'].entries()) {
+  const template = AWS_TEMPLATES[key];
   const design = template.graphBuilder();
   let state;
   for (const item of design.graphNodes) state = graphReducer(state, addGraphNode(item));
@@ -99,6 +100,31 @@ for (const [index, template] of Object.values(AWS_TEMPLATES).entries()) {
     const updated = graphReducer(state, removeGraphNode(source.nodeId));
     assert.ok(Object.values(updated.graphEdges).every((edge) => edge.source !== source.nodeId && edge.target !== source.nodeId));
   }
+}
+
+const appStarters = [
+  ['Serverless API', 'serverless-api', /authorization_type = "AWS_IAM"/],
+  ['Background Job Worker', 'background-worker', /resource "aws_lambda_event_source_mapping"/],
+  ['File Upload Processor', 'file-processor', /filter_prefix = "incoming\/"/],
+];
+for (const [title, file, expected] of appStarters) {
+  const design = starterDesign(AWS_TEMPLATES[title]);
+  const input = exportGraph(design, 'us-east-2');
+  assert.ok(compileGraph(input).errors.some(({ message }) => /container image URI/.test(message)));
+  const lambda = Object.values(input.nodes).find(({ service }) => service === 'Lambda');
+  lambda.settings = { ...lambda.settings, values: {
+    ...lambda.settings.values, image_uri: '123456789012.dkr.ecr.us-east-2.amazonaws.com/example:latest',
+  } };
+  const upload = input.edges.find(({ relationship }) => relationship === 's3-object-created-invokes-lambda');
+  if (upload) {
+    assert.ok(compileGraph(input).errors.some(({ message }) => /owns the bucket/.test(message)));
+    input.edges = input.edges.map((edge) => edge === upload
+      ? { ...edge, settings: { ...edge.settings, accountId: '123456789012' } } : edge);
+  }
+  const result = verify('starter-' + file, input);
+  assert.match(result.terraformConfig, expected);
+  assert.match(result.terraformConfig, /role = aws_iam_role\.[\w-]+\.arn/);
+  if (file === 'serverless-api') assert.match(result.terraformConfig, /"DYNAMODB_TABLE_NAME" = aws_dynamodb_table\./);
 }
 
 const legacy = verify('legacy', {

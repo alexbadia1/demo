@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { IService } from '@/redux/designer/models';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
-import { addGraphEdge, getGraph, updateGraphNode } from '@/redux/designer/slice/graphSlice';
+import { addGraphEdge, edgeKey, getGraph, setFocusedNodeId, updateGraphNode } from '@/redux/designer/slice/graphSlice';
 import { omissionReason, variants, variantSchema, writable } from '@/terraform/catalog';
 import { defaultBindings } from '@/terraform/graph';
 import { relationshipOptions } from '@/terraform/relationships';
@@ -18,22 +18,27 @@ export default function TerraformSettings({ node, nodeId }: { node: IService; no
   const type = node.terraform?.type ?? types[0];
   const mode = node.terraform?.mode ?? 'resource';
   const [optional, setOptional] = useState(false);
-  if (!type) return <p className="p-3 text-sm text-textGrey">Diagram only. {omissionReason(service)}.</p>;
-
   function save(settings: ExportSettings) {
     dispatch(updateGraphNode({ nodeId, updatedSchema: { ...node, terraform: settings } }));
   }
 
-  const block = variantSchema(type);
+  const block = type ? variantSchema(type) : undefined;
   const preset = type === 'aws_s3_bucket' ? 'website'
     : type === 'aws_cloudfront_distribution' ? 'cdn'
     : type === 'aws_route53_zone' ? 'alias' : undefined;
   const connections = Object.values(graph.graphEdges).filter((edge) => edge.source === nodeId || edge.target === nodeId);
+  const visibleConnections = graph.focusedEdgeKey
+    ? connections.filter((edge) => edgeKey(edge) === graph.focusedEdgeKey)
+    : connections;
   const bound = new Set(connections.flatMap((edge) => !edge.relationship && edge.target === nodeId
     ? edge.bindings?.map((binding) => binding.input) ?? [] : []));
 
   return (
     <div className="p-3 space-y-3">
+      {graph.focusedEdgeKey && <button type="button" className="text-xs text-white underline"
+        onClick={() => dispatch(setFocusedNodeId(nodeId))}>Back to service settings</button>}
+      {!graph.focusedEdgeKey && !block && <p className="text-sm text-textGrey">Diagram only. {omissionReason(service)}.</p>}
+      {!graph.focusedEdgeKey && block && <>
       <label className={fieldLabel}>
         Terraform variant
         <select className={control} value={type} onChange={(event) => save({ type: event.target.value })}>
@@ -55,7 +60,8 @@ export default function TerraformSettings({ node, nodeId }: { node: IService; no
           update={(values) => save({ ...node.terraform, values })} hints={fieldHints[type] ?? {}} optional={optional} bound={bound} />
       </> : <PresetFields node={node} mode={mode}
         update={(updatedSchema) => dispatch(updateGraphNode({ nodeId, updatedSchema }))} />}
-      {connections.map((edge) => {
+      </>}
+      {visibleConnections.map((edge) => {
         const source = graph.graphNodes[edge.source];
         const target = graph.graphNodes[edge.target];
         if (!source || !target) return null;
@@ -72,7 +78,7 @@ export default function TerraformSettings({ node, nodeId }: { node: IService; no
         const incoming = edge.target === nodeId;
         const write = (next: PortBinding[]) => dispatch(addGraphEdge({ ...edge, relationship: undefined, bindings: next }));
         const outputFields = sourceType ? Object.entries(variantSchema(sourceType).attributes).filter(([, field]) => field.type && !field.sensitive) : [];
-        return <fieldset key={JSON.stringify([edge.source, edge.target])} className="space-y-2 border border-figmaBorder p-2">
+        return <fieldset key={edgeKey(edge)} className="space-y-2 border border-figmaBorder p-2">
           <legend className="text-xs text-textGrey">{source.id} → {target.id}</legend>
           <label className={fieldLabel}>Relationship
             <select className={control} value={selection} onChange={(event) => {
@@ -109,7 +115,7 @@ export default function TerraformSettings({ node, nodeId }: { node: IService; no
             <span className="break-all">{binding.output} → {binding.input}</span>
             <button type="button" className="underline" onClick={() => write(bindings.filter((item) => item !== binding))}>Remove</button>
           </div>)}
-          {targetMode === 'resource' && <BindingPicker outputs={outputFields.map(([key, field]) => [key, JSON.stringify(field.type)])}
+          {targetMode === 'resource' && block && <BindingPicker outputs={outputFields.map(([key, field]) => [key, JSON.stringify(field.type)])}
             inputs={Object.entries(block.attributes).filter(([key, field]) => writable(field) && field.type && !bound.has(key))
               .map(([key, field]) => [key, JSON.stringify(field.type)])}
             add={(binding) => write([...bindings, binding])} />}

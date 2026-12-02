@@ -1,6 +1,8 @@
 import React, { ReactNode, useEffect, useState } from 'react';
 import { ResizableBox } from 'react-resizable';
 import { ChevronDoubleLeft, ChevronDoubleRight } from '../icons';
+import { useAppDispatch, useAppSelector } from '@/redux/hooks';
+import { setFocusedNodeId } from '@/redux/designer/slice/graphSlice';
 import 'react-resizable/css/styles.css';
 
 interface DrawerRightProps {
@@ -10,7 +12,14 @@ interface DrawerRightProps {
 function DrawerRight({ children = null }: DrawerRightProps) {
   const [isOpen, setExpanded] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
+  const dispatch = useAppDispatch();
+  const focusedEdge = useAppSelector((state) => state.graph.focusedEdgeKey);
+  const focusedNode = useAppSelector((state) => state.graph.focusedNodeId);
   const justify = isOpen ? 'justify-end' : 'justify-around';
+
+  useEffect(() => {
+    if (focusedEdge) setExpanded(true);
+  }, [focusedEdge]);
 
   useEffect(() => {
     const drawerRight = document.querySelector('.drawer-right');
@@ -44,7 +53,10 @@ function DrawerRight({ children = null }: DrawerRightProps) {
         <div className={`w-full flex flex-row ${justify}`}>
           <button
             type="button"
-            onClick={() => setExpanded((curr) => !curr)}
+            onClick={() => {
+              if (isOpen && focusedEdge && focusedNode) dispatch(setFocusedNodeId(focusedNode));
+              setExpanded(!isOpen);
+            }}
             className="p-1.5"
           >
             {isOpen ? <ChevronDoubleRight /> : <ChevronDoubleLeft />}

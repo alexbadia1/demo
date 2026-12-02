@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import { Handle, HandleType, NodeProps, Position } from 'reactflow';
-import { useAppDispatch, useAppSelector } from '@/redux/hooks';
+import { useAppDispatch } from '@/redux/hooks';
 import {
-  getFocusedNodeId,
   setFocusedNodeId,
 } from '@/redux/designer/slice/graphSlice';
 import { IGraphNodeData } from '@/redux/designer/models';
@@ -36,8 +35,7 @@ export function IconNode({ id, data }: NodeProps<IGraphNodeData>) {
   const [hideHandles, setHideHandles] = useState(true);
 
   const dispatch = useAppDispatch();
-  const focusedNodeId = useAppSelector(getFocusedNodeId);
-  const onClick = () => focusedNodeId !== id && dispatch(setFocusedNodeId(id));
+  const onClick = () => dispatch(setFocusedNodeId(id));
 
   return (
     <div

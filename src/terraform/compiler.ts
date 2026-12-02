@@ -267,6 +267,10 @@ export function compileGraph(graph: ExportGraph) {
       const ports = bindings.get(node.id);
       const values = effective.get(node.id)!;
       if (node.mode === 'resource') {
+        if (node.type === 'aws_lambda_function' && values.package_type === 'Image'
+            && !(values.image_uri instanceof Expression) && (typeof values.image_uri !== 'string' || !values.image_uri.trim())) {
+          throw new Error('Enter a container image URI for this Lambda function.');
+        }
         const module = modules[node.type];
         if (module) {
           const fields = body(module.schema, values, node.type);

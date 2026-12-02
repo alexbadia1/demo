@@ -50,7 +50,7 @@ export const fieldHints: Record<string, Record<string, FieldHint>> = {
     s3_bucket: { label: 'ZIP file bucket', common: true, showWhen: (v) => v.package_type !== 'Image' },
     s3_key: { label: 'ZIP file object key', common: true, showWhen: (v) => v.package_type !== 'Image' },
     'architectures.*': { choices: { x86_64: 'x86-64', arm64: 'Arm 64-bit' } },
-    image_uri: { label: 'Container image URI', common: true, showWhen: (v) => v.package_type === 'Image' },
+    image_uri: { label: 'Container image URI', help: 'Enter the URI of your Lambda-compatible image in Amazon ECR.', common: true, showWhen: (v) => v.package_type === 'Image' },
     timeout: { label: 'Timeout', min: 1, max: 900, step: 1, unit: 'seconds', slider: true, common: true },
     memory_size: { label: 'Memory', min: 128, max: 10240, step: 1, unit: 'MB', common: true },
   },

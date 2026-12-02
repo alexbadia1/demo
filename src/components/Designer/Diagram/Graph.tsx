@@ -22,6 +22,8 @@ import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import {
   addGraphEdge,
   addGraphNode,
+  edgeKey,
+  focusGraphEdge,
   getFocusedNodeId,
   getGraph,
   removeFocusedNodeId,
@@ -40,12 +42,33 @@ interface IGraphProps {
   readOnly: boolean;
 }
 
+function relationshipLabel(edge: ReturnType<typeof getGraph>['graphEdges'][string] | undefined) {
+  const relationship = edge?.relationship;
+  if (!relationship) return edge?.bindings?.length ? 'Terraform binding' : 'Diagram only';
+  if (relationship === 'visual') return 'Diagram only';
+  if (relationship === 'dynamo-read') return 'Reads table items';
+  if (relationship === 'dynamo-write') return 'Writes table items';
+  if (relationship === 'dynamo-read-write') return 'Reads and writes table items';
+  if (relationship === 'http-api-invokes-lambda') {
+    const route = edge?.settings?.routeKey;
+    return typeof route === 'string' && route ? 'Routes ' + route : 'Routes HTTP requests';
+  }
+  if (relationship.endsWith('-triggers-lambda') || relationship.endsWith('-invokes-lambda')) return 'Triggers Lambda';
+  if (relationship.endsWith('-to-sqs')) return 'Delivers messages to SQS';
+  if (relationship === 'depends-on') return 'Creates destination after source';
+  const input = relationship.split(':').at(-1)?.replace(/_/g, ' ');
+  if (relationship.startsWith('list-reference:')) return 'Adds to ' + input;
+  if (relationship.startsWith('reference:')) return 'Sets ' + input;
+  return 'Terraform relationship';
+}
+
 function Graph({ initialNodes, initialEdges, readOnly }: IGraphProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
   // Reactflow hooks
-  const reactFlowWrapper = useRef(null);
+  const reactFlowWrapper = useRef<HTMLDivElement>(null);
+  const [hovered, setHovered] = useState<{ key: string; x: number; y: number }>();
   const [reactFlowInstance, setReactFlowInstance] =
     useState<ReactFlowInstance | null>(null);
 
@@ -53,13 +76,19 @@ function Graph({ initialNodes, initialEdges, readOnly }: IGraphProps) {
   const dispatch = useAppDispatch();
   const focusedNodeId = useAppSelector(getFocusedNodeId);
   const graphEdges = useAppSelector(getGraph).graphEdges;
-  const displayedEdges = edges.map((edge) => {
-    const relationship = graphEdges[JSON.stringify([edge.source, edge.target])]?.relationship;
-    if (!relationship || relationship === 'visual') return edge;
-    const field = relationship.includes(':') ? relationship.split(':').at(-1) : undefined;
-    const label = field ? field.replace(/_/g, ' ') : relationship.replace(/-/g, ' ');
-    return { ...edge, label };
-  });
+  const displayedEdges = useMemo(() => edges.map((edge) => ({
+    ...edge, ariaLabel: relationshipLabel(graphEdges[edgeKey(edge)]),
+  })), [edges, graphEdges]);
+
+  function positionTooltip(event: React.MouseEvent, edge: Edge) {
+    const bounds = reactFlowWrapper.current?.getBoundingClientRect();
+    if (!bounds) return;
+    setHovered({
+      key: edgeKey(edge),
+      x: Math.max(0, Math.min(event.clientX - bounds.left + 12, bounds.width - 208)),
+      y: Math.max(0, Math.min(event.clientY - bounds.top + 12, bounds.height - 40)),
+    });
+  }
 
   //
   // DOM Event Handlers
@@ -190,7 +219,7 @@ function Graph({ initialNodes, initialEdges, readOnly }: IGraphProps) {
 
   return (
     <div className="dndflow flex flex-row h-full w-full">
-      <div className="reactflow-wrapper h-full w-full" ref={reactFlowWrapper}>
+      <div className="reactflow-wrapper relative h-full w-full" ref={reactFlowWrapper}>
         <ReactFlow
           nodes={nodes}
           edges={displayedEdges}
@@ -199,6 +228,13 @@ function Graph({ initialNodes, initialEdges, readOnly }: IGraphProps) {
           deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
           onNodesChange={updateNodes}
           onEdgesChange={onEdgesChange}
+          onEdgeMouseEnter={positionTooltip}
+          onEdgeMouseMove={positionTooltip}
+          onEdgeMouseLeave={() => setHovered(undefined)}
+          onEdgeClick={(_, edge) => {
+            setHovered(undefined);
+            dispatch(focusGraphEdge(edgeKey(edge)));
+          }}
           onConnect={onConnect}
           onInit={setReactFlowInstance}
           onNodesDelete={onNodesDelete}
@@ -227,6 +263,11 @@ function Graph({ initialNodes, initialEdges, readOnly }: IGraphProps) {
           onDragOver={onDragOver}
           style={{ backgroundColor: '#1e1e1e' }}
         />
+        {hovered && graphEdges[hovered.key] && <div aria-hidden="true"
+          className="pointer-events-none absolute z-10 max-w-[13rem] break-words rounded border border-figmaBorder bg-figmaGrey px-2 py-1 text-xs text-white shadow"
+          style={{ left: hovered.x, top: hovered.y }}>
+          {relationshipLabel(graphEdges[hovered.key])}
+        </div>}
       </div>
     </div>
   );

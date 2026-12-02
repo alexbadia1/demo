@@ -15,6 +15,34 @@ export interface IGraphBuilder {
   graphEdges: Array<IGraphEdge>;
 }
 
+function lambdaWithRole(name: string) {
+  const lambda: IAddGraphNode = {
+    nodeId: v4(),
+    category: 'Compute',
+    service: 'Lambda',
+    position: { x: 170, y: 0 },
+    terraform: { values: { function_name: name, package_type: 'Image' } },
+  };
+  const role: IAddGraphNode = {
+    nodeId: v4(),
+    category: 'Security-Identity-Compliance',
+    service: 'Identity-and-Access-Management',
+    position: { x: 170, y: 125 },
+    terraform: {
+      type: 'aws_iam_role',
+      values: {
+        name_prefix: name + '-',
+        assume_role_policy: JSON.stringify({
+          Version: '2012-10-17',
+          Statement: [{ Effect: 'Allow', Action: 'sts:AssumeRole', Principal: { Service: 'lambda.amazonaws.com' } }],
+        }),
+      },
+    },
+  };
+  const executionRole: IGraphEdge = { source: role.nodeId, target: lambda.nodeId, relationship: 'reference:arn:role' };
+  return { lambda, role, executionRole };
+}
+
 export const AWS_TEMPLATES: { [key: string]: ITemplate } = {
   S3: {
     name: 'S3',
@@ -110,6 +138,78 @@ export const AWS_TEMPLATES: { [key: string]: ITemplate } = {
         { source: S3_ID, target: CLOUDFRONT_ID, bindings: [{ output: 'bucket_regional_domain_name', input: 'origin_domain_name' }] },
       ];
       return { graphNodes, graphEdges } as IGraphBuilder;
+    },
+  },
+  'Serverless API': {
+    name: 'Serverless API',
+    description: 'IAM-authenticated HTTP API backed by DynamoDB. Add your Lambda image URI.',
+    pros: ['IAM-authenticated API', 'Table-scoped permissions'],
+    cons: ['Requires a Lambda container image'],
+    graphBuilder() {
+      const { lambda, role, executionRole } = lambdaWithRole('serverless-api');
+      const api: IAddGraphNode = {
+        nodeId: v4(), category: 'Application-Integration', service: 'API-Gateway',
+        position: { x: 0, y: 0 },
+        terraform: { type: 'aws_apigatewayv2_api', values: { name: 'serverless-api', protocol_type: 'HTTP' } },
+      };
+      const table: IAddGraphNode = {
+        nodeId: v4(), category: 'Database', service: 'DynamoDB',
+        position: { x: 340, y: 0 },
+        terraform: { values: {
+          name: 'serverless-api-items', billing_mode: 'PAY_PER_REQUEST', hash_key: 'id',
+          attribute: [{ name: 'id', type: 'S' }],
+        } },
+      };
+      return {
+        graphNodes: [api, lambda, table, role],
+        graphEdges: [
+          { source: api.nodeId, target: lambda.nodeId, relationship: 'http-api-invokes-lambda', settings: { routeKey: 'ANY /items' } },
+          { source: lambda.nodeId, target: table.nodeId, relationship: 'dynamo-read-write' },
+          executionRole,
+        ],
+      };
+    },
+  },
+  'Background Job Worker': {
+    name: 'Background Job Worker',
+    description: 'Process messages from an SQS queue. Add your Lambda image URI.',
+    pros: ['Queue-scoped permissions', 'Prewired event source mapping'],
+    cons: ['Requires a Lambda container image'],
+    graphBuilder() {
+      const { lambda, role, executionRole } = lambdaWithRole('background-job-worker');
+      const queue: IAddGraphNode = {
+        nodeId: v4(), category: 'Application-Integration', service: 'Simple-Queue-Service',
+        position: { x: 0, y: 0 },
+        terraform: { values: { name: 'background-job-worker' } },
+      };
+      return {
+        graphNodes: [queue, lambda, role],
+        graphEdges: [
+          { source: queue.nodeId, target: lambda.nodeId, relationship: 'sqs-triggers-lambda' },
+          executionRole,
+        ],
+      };
+    },
+  },
+  'File Upload Processor': {
+    name: 'File Upload Processor',
+    description: 'Process S3 uploads under incoming/. Add a Lambda image URI and bucket owner account ID.',
+    pros: ['Prefix-filtered notifications', 'Bucket-scoped invocation'],
+    cons: ['Requires a Lambda container image and bucket owner account ID'],
+    graphBuilder() {
+      const { lambda, role, executionRole } = lambdaWithRole('file-upload-processor');
+      const bucket: IAddGraphNode = {
+        nodeId: v4(), category: 'Storage', service: 'Simple-Storage-Service',
+        position: { x: 0, y: 0 },
+        terraform: { values: { bucket_prefix: 'file-upload-processor-' } },
+      };
+      return {
+        graphNodes: [bucket, lambda, role],
+        graphEdges: [
+          { source: bucket.nodeId, target: lambda.nodeId, relationship: 's3-object-created-invokes-lambda', settings: { prefix: 'incoming/' } },
+          executionRole,
+        ],
+      };
     },
   },
 };

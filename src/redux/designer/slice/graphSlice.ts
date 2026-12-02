@@ -14,9 +14,10 @@ export interface Design {
 
 export interface GraphState extends Design {
   focusedNodeId: string | null;
+  focusedEdgeKey: string | null;
 }
-const initialState: GraphState = { focusedNodeId: null, graphNodes: {}, graphEdges: {}, positions: {} };
-const edgeKey = ({ source, target }: IGraphEdge) => JSON.stringify([source, target]);
+const initialState: GraphState = { focusedNodeId: null, focusedEdgeKey: null, graphNodes: {}, graphEdges: {}, positions: {} };
+export const edgeKey = ({ source, target }: Pick<IGraphEdge, 'source' | 'target'>) => JSON.stringify([source, target]);
 
 export const graphSlice = createSlice({
   name: 'graph',
@@ -24,9 +25,18 @@ export const graphSlice = createSlice({
   reducers: {
     setFocusedNodeId: (state, action: PayloadAction<string>) => {
       if (state.graphNodes[action.payload]) state.focusedNodeId = action.payload;
+      state.focusedEdgeKey = null;
     },
     removeFocusedNodeId: (state) => {
       state.focusedNodeId = null;
+      state.focusedEdgeKey = null;
+    },
+    focusGraphEdge: (state, action: PayloadAction<string>) => {
+      const edge = state.graphEdges[action.payload];
+      if (edge) {
+        state.focusedEdgeKey = action.payload;
+        state.focusedNodeId = edge.target;
+      }
     },
     addGraphNode: (state, action: PayloadAction<IAddGraphNode>) => {
       const { category, service, nodeId, terraform, position } = action.payload;
@@ -44,7 +54,10 @@ export const graphSlice = createSlice({
       delete state.positions[action.payload];
       if (state.focusedNodeId === action.payload) state.focusedNodeId = null;
       for (const [key, edge] of Object.entries(state.graphEdges)) {
-        if (edge.source === action.payload || edge.target === action.payload) delete state.graphEdges[key];
+        if (edge.source === action.payload || edge.target === action.payload) {
+          delete state.graphEdges[key];
+          if (state.focusedEdgeKey === key) state.focusedEdgeKey = null;
+        }
       }
     },
     addGraphEdge: (state, action: PayloadAction<IGraphEdge>) => {
@@ -59,20 +72,22 @@ export const graphSlice = createSlice({
       }
     },
     removeGraphEdge: (state, action: PayloadAction<IGraphEdge>) => {
-      delete state.graphEdges[edgeKey(action.payload)];
+      const key = edgeKey(action.payload);
+      delete state.graphEdges[key];
+      if (state.focusedEdgeKey === key) state.focusedEdgeKey = null;
     },
     setPositions: (state, action: PayloadAction<Design['positions']>) => {
       for (const [id, position] of Object.entries(action.payload)) {
         if (state.graphNodes[id]) state.positions[id] = position;
       }
     },
-    loadDesign: (_, action: PayloadAction<Design>) => ({ ...action.payload, focusedNodeId: null }),
+    loadDesign: (_, action: PayloadAction<Design>) => ({ ...action.payload, focusedNodeId: null, focusedEdgeKey: null }),
     reset: () => initialState,
   },
 });
 
 export const {
-  setFocusedNodeId, removeFocusedNodeId, addGraphNode, updateGraphNode,
+  setFocusedNodeId, removeFocusedNodeId, focusGraphEdge, addGraphNode, updateGraphNode,
   removeGraphNode, addGraphEdge, removeGraphEdge, setPositions, loadDesign, reset,
 } = graphSlice.actions;
 

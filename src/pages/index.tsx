@@ -135,7 +135,6 @@ export default function Library() {
   return <main className="min-h-screen bg-figmaBlack text-white">
     <header className={'flex flex-wrap items-center justify-between gap-3 ' + chromeHeader}>
       <div className="flex min-h-9 items-center gap-2"><HomeIcon /><h1 className={chromeTitle}>Template library</h1></div>
-      <button type="button" className={primary} onClick={() => setCreating(true)}>+ New template</button>
     </header>
     {creating && <form className="flex flex-wrap items-end gap-3 border-b border-figmaBorder p-4"
       onSubmit={(event) => { event.preventDefault(); void create(); }}>
@@ -156,21 +155,26 @@ export default function Library() {
       </nav>
       <section className="min-w-0 p-4">
         <h2 className={'mb-4 ' + chromeTitle}>{section === 'mine' ? 'My Templates' : 'Starter templates'}</h2>
-        {section === 'mine' ? <>
-          {!ready ? <p role="status">Loading local templates…</p> : !templates.length
-            ? <p className="text-sm text-textGrey">Create a template or copy a starter to begin.</p>
-            : <ul className={templateGrid}>
-              {templates.map((template) => <li key={template.id}>
+        {section === 'mine' && !ready && <p role="status" className="mb-3 text-sm">Loading local templates…</p>}
+        <ul className={templateGrid}>
+          <li>
+            <button type="button"
+              className="flex h-48 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-textGrey text-sm font-medium hover:border-stratusPurple hover:bg-figmaGrey disabled:opacity-60"
+              disabled={busy || creating} onClick={() => setCreating(true)}>
+              <span aria-hidden="true" className="text-3xl font-normal leading-none text-stratusPurple">+</span>
+              New template
+            </button>
+          </li>
+          {section === 'mine'
+            ? templates.map((template) => <li key={template.id}>
                 <Link href={{ pathname: '/', query: { template: template.id } }}
                   aria-current={selected?.id === template.id ? 'true' : undefined}
                   className={templateCard + (selected?.id === template.id ? ' border-stratusPurple' : ' border-figmaBorder')}>
                   <Preview design={template.draft} />
                   <p className="w-full truncate font-medium" title={template.name}>{template.name}</p>
                 </Link>
-              </li>)}
-            </ul>}
-        </> : <ul className={templateGrid}>
-          {starters.map(({ id, template, design }) => <li key={id}>
+              </li>)
+            : starters.map(({ id, template, design }) => <li key={id}>
             <button type="button" className={templateCard + ' border-figmaBorder disabled:opacity-60'}
               disabled={busy} onClick={() => void create(id)}>
               <Preview design={design} />
@@ -178,7 +182,7 @@ export default function Library() {
               <span className="mt-1 line-clamp-2 text-xs leading-4 text-textGrey" title={template.description}>{template.description}</span>
             </button>
           </li>)}
-        </ul>}
+        </ul>
       </section>
       {section === 'mine' && selected && <aside aria-label="Selected template" className="min-w-0 space-y-3 border-figmaBorder p-4 md:border-l">
         <h2 className={'break-words ' + chromeTitle}>{selected.name}</h2>

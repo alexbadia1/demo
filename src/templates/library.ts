@@ -80,7 +80,7 @@ export function starterDesign(template: ITemplate): Design {
   const { graphNodes, graphEdges } = template.graphBuilder();
   let state = graphReducer(undefined, { type: 'init' });
   graphNodes.forEach((node, index) => {
-    state = graphReducer(state, addGraphNode({ ...node, position: { x: index * 145, y: index * 55 } }));
+    state = graphReducer(state, addGraphNode({ ...node, position: node.position ?? { x: index * 145, y: index * 55 } }));
   });
   graphEdges.forEach((edge) => { state = graphReducer(state, addGraphEdge(edge)); });
   return captureDesign(state);
