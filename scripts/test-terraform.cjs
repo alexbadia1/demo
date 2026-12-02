@@ -26,7 +26,8 @@ const { coverage, resources, modules } = require('../src/terraform/catalog');
 const { Expression, body } = require('../src/terraform/hcl');
 const { relationshipOptions, relationshipCoverage } = require('../src/terraform/relationships');
 const { AWS_TEMPLATES } = require('../src/templates/aws');
-const { graphReducer, addGraphNode, addGraphEdge, removeGraphNode, exportGraph } = require('../src/redux/designer/slice/graphSlice');
+const { captureDesign, createTemplate, deleteTemplate, listTemplates, readTemplate, starterDesign, updateTemplate } = require('../src/templates/library');
+const { graphReducer, addGraphNode, addGraphEdge, removeGraphNode, loadDesign, setPositions, exportGraph } = require('../src/redux/designer/slice/graphSlice');
 
 const graph = (nodes, edges = []) => ({ version: 1, region: 'us-east-2', nodes, edges });
 const node = (category, service, values, type) => ({ category, service, settings: { type, values } });
@@ -233,6 +234,66 @@ const lambdaForm = form('aws_lambda_function', { package_type: 'Image' });
 assert.match(lambdaForm, /Container image URI/);
 assert.doesNotMatch(lambdaForm, /Local ZIP file/);
 assert.match(form('aws_lambda_function', { layers: ['arn:aws:lambda:us-east-2:123456789012:layer:example:1'] }), /Add item/);
+
+const browserValues = new Map();
+let full = false;
+const storage = {
+  get length() { return browserValues.size; },
+  key(index) { return Array.from(browserValues.keys())[index] ?? null; },
+  getItem(key) { return browserValues.get(key) ?? null; },
+  removeItem(key) { browserValues.delete(key); },
+  setItem(key, value) {
+    if (full) throw new Error('Quota exceeded');
+    browserValues.set(key, value);
+  },
+};
+const blank = createTemplate(storage, '  Blank  ');
+assert.equal(blank.name, 'Blank');
+assert.deepEqual(blank.draft.positions, {});
+assert.equal(blank.versions.length, 0);
+assert.throws(() => createTemplate(storage, ' '), /template name/);
+
+const initial = starterDesign(AWS_TEMPLATES['S3+CloudFront']);
+const graphOutput = (design) => compileGraph(exportGraph(design, 'us-east-2')).terraformConfig;
+assert.ok(graphOutput(initial));
+const template = createTemplate(storage, 'CDN site', initial);
+assert.equal(graphOutput(readTemplate(storage, template.id).draft), graphOutput(initial));
+assert.ok(Object.keys(initial.positions).length === 2);
+const checkpoint = updateTemplate(storage, template, initial, { saveVersion: true });
+const first = Object.keys(initial.graphNodes)[0];
+let edit = graphReducer(undefined, loadDesign(initial));
+edit = graphReducer(edit, setPositions({ [first]: { x: 42, y: 108 } }));
+const originalEdge = Object.values(initial.graphEdges)[0];
+edit = graphReducer(edit, addGraphEdge({ ...originalEdge, sourceHandle: 'top', targetHandle: 'bottom' }));
+edit = graphReducer(edit, addGraphEdge({ ...originalEdge }));
+const changed = captureDesign(edit);
+const draft = updateTemplate(storage, checkpoint, changed);
+assert.equal(draft.versions.length, 1);
+assert.equal(Object.hasOwn(draft.versions[0], 'note'), false);
+assert.deepEqual(readTemplate(storage, template.id).draft.positions[first], { x: 42, y: 108 });
+assert.deepEqual(readTemplate(storage, template.id).versions[0].design, checkpoint.versions[0].design);
+const savedEdge = Object.values(readTemplate(storage, template.id).draft.graphEdges)[0];
+assert.deepEqual(savedEdge.bindings, originalEdge.bindings);
+assert.equal(savedEdge.sourceHandle, 'top');
+assert.equal(savedEdge.targetHandle, 'bottom');
+assert.equal(graphOutput(readTemplate(storage, template.id).draft), graphOutput(initial));
+assert.throws(() => updateTemplate(storage, checkpoint, initial), /another tab/);
+full = true;
+assert.throws(() => updateTemplate(storage, draft, changed, { saveVersion: true }), /Could not save locally/);
+assert.equal(readTemplate(storage, template.id).versions.length, 1);
+full = false;
+const restored = updateTemplate(storage, draft, draft.versions[0].design);
+const next = updateTemplate(storage, restored, restored.draft, { name: 'Renamed CDN', saveVersion: true });
+assert.deepEqual(next.draft.positions, initial.positions);
+assert.deepEqual(next.versions.map((version) => version.number), [1, 2]);
+assert.equal(readTemplate(storage, template.id).name, 'Renamed CDN');
+browserValues.set('stratus.template.invalid', 'malformed');
+assert.equal(listTemplates(storage).unreadable, 1);
+assert.equal(listTemplates(storage).templates.length, 2);
+assert.throws(() => deleteTemplate(storage, template), /another tab/);
+deleteTemplate(storage, next);
+assert.throws(() => readTemplate(storage, template.id), /not found/);
+assert.deepEqual(listTemplates(storage).templates.map(({ id }) => id), [blank.id]);
 
 const catalog = coverage();
 assert.equal(catalog.length, 313);

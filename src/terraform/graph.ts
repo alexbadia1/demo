@@ -6,6 +6,8 @@ export interface PortBinding {
 export interface GraphEdge {
   source: string;
   target: string;
+  sourceHandle?: string | null;
+  targetHandle?: string | null;
   bindings?: PortBinding[];
   relationship?: string;
   settings?: Record<string, unknown>;

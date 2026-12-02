@@ -1,114 +1,205 @@
-import React, { useState } from 'react';
-import 'react-toastify/dist/ReactToastify.css';
-import { AWS_TEMPLATES, ITemplate } from '@/templates/aws';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useAppDispatch } from '@/redux/hooks';
-import {
-  addGraphEdge,
-  addGraphNode,
-  reset,
-} from '@/redux/designer/slice/graphSlice';
-import { IAddGraphNode } from '@/redux/designer/payload';
-import AWS_SCHEMAS from '@/schema/aws/schema';
+import { HomeIcon } from '@/components/Designer/icons';
+import { chromeButton as button, chromeHeader, chromePrimary as primary, chromeTitle } from '@/components/Designer/chrome';
+import { AWS_TEMPLATES } from '@/templates/aws';
+import { createTemplate, deleteTemplate, listTemplates, starterDesign } from '@/templates/library';
+import { clearExport } from '@/templates/export-session';
+import type { Template } from '@/templates/library';
+import type { Design } from '@/redux/designer/slice/graphSlice';
 
-interface ArchitectureOptionProps {
-  template: ITemplate;
-  requestCount: number;
+const libraryRow = 'flex min-h-9 items-center rounded-md border border-figmaBorder px-3 py-2 text-sm leading-5 hover:bg-figmaGrey';
+const templateGrid = 'grid grid-cols-[repeat(auto-fill,minmax(min(12rem,100%),1fr))] gap-3';
+const templateCard = 'flex h-48 w-full flex-col items-start rounded-lg border bg-figmaGrey p-3 text-left text-sm leading-5 hover:border-textGrey';
+const versionTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+function Preview({ design }: { design: Design }) {
+  const viewport = useRef<HTMLSpanElement>(null);
+  const [size, setSize] = useState({ width: 176, height: 96 });
+  useEffect(() => {
+    const element = viewport.current;
+    if (!element) return;
+    const measure = () => setSize({ width: element.clientWidth, height: element.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const ids = Object.keys(design.graphNodes);
+  const points = ids.map((id, i) => design.positions[id] ?? { x: i * 65, y: 0 });
+  const bounds = points.reduce((box, { x, y }) => ({
+    left: Math.min(box.left, x), right: Math.max(box.right, x),
+    top: Math.min(box.top, y), bottom: Math.max(box.bottom, y),
+  }), { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity });
+  const width = bounds.right - bounds.left;
+  const height = bounds.bottom - bounds.top;
+  const padding = 14;
+  const scale = width > 0 || height > 0 ? Math.min(
+    width > 0 ? Math.max(0, size.width - padding * 2) / width : Infinity,
+    height > 0 ? Math.max(0, size.height - padding * 2) / height : Infinity,
+  ) : 1;
+  const layout = new Map(ids.map((id, i) => [id, {
+    x: (size.width - width * scale) / 2 + (points[i].x - bounds.left) * scale,
+    y: (size.height - height * scale) / 2 + (points[i].y - bounds.top) * scale,
+  }]));
+  return <span ref={viewport} className="relative mb-2 block h-24 w-full shrink-0 overflow-hidden">
+    {!ids.length && <span className="grid h-full place-items-center text-xs text-textGrey">Blank canvas</span>}
+    {Object.values(design.graphEdges).map((edge) => {
+      const start = layout.get(edge.source);
+      const end = layout.get(edge.target);
+      if (!start || !end) return null;
+      const x = end.x - start.x;
+      const y = end.y - start.y;
+      return <span key={JSON.stringify([edge.source, edge.target])} className="absolute h-px origin-left bg-stratusPurple"
+        style={{ left: start.x, top: start.y, width: Math.hypot(x, y), transform: 'rotate(' + Math.atan2(y, x) + 'rad)' }} />;
+    })}
+    {ids.map((id) => {
+      const point = layout.get(id)!;
+      const node = design.graphNodes[id];
+      return <span key={id} className="absolute grid h-5 w-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-sm border border-stratusPurple bg-figmaGrey"
+        style={{ left: point.x, top: point.y }}>
+        <Image unoptimized src={'/svg/aws/' + encodeURIComponent(node.category) + '/' + encodeURIComponent(node.catalogKey ?? node.id) + '.svg'}
+          width={13} height={13} alt="" />
+      </span>;
+    })}
+  </span>;
 }
 
-function ArchitectureOption({
-  template,
-  requestCount,
-}: ArchitectureOptionProps) {
-  const { graphNodes, graphEdges } = template.graphBuilder();
-  const dispatch = useAppDispatch();
+export default function Library() {
   const router = useRouter();
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const starters = useMemo(() => Object.entries(AWS_TEMPLATES).map(([id, template]) => ({
+    id, template, design: starterDesign(template),
+  })), []);
+  const [ready, setReady] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const section = router.query.section === 'starters' ? 'starters' : 'mine';
+  const selected = templates.find(({ id }) => id === router.query.template) ?? templates[0];
 
-  function editTemplate() {
-    dispatch(reset());
-    for (const node of graphNodes) {
-      dispatch(addGraphNode(node));
+  useEffect(() => {
+    const refresh = () => {
+      try {
+        const result = listTemplates(window.localStorage);
+        setTemplates(result.templates);
+        setProblem(result.unreadable ? 'Some saved templates could not be read.' : '');
+      } catch {
+        setProblem('Browser storage is unavailable.');
+      } finally {
+        setReady(true);
+      }
+    };
+    refresh();
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, []);
+
+  async function create(starter?: keyof typeof AWS_TEMPLATES) {
+    if (busy) return;
+    setBusy(true);
+    setProblem('');
+    try {
+      const preset = starter === undefined ? undefined : AWS_TEMPLATES[starter];
+      const template = createTemplate(window.localStorage, preset?.name ?? name, preset && starterDesign(preset));
+      setTemplates((current) => [template, ...current]);
+      setName('');
+      setCreating(false);
+      await router.push({ pathname: '/designer', query: { template: template.id } });
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : 'Could not create the template.');
+    } finally {
+      setBusy(false);
     }
-    for (const edge of graphEdges) {
-      dispatch(addGraphEdge(edge));
-    }
-    router.push('/designer');
   }
 
-  const totalCost = graphNodes.reduce((cost: number, node: IAddGraphNode) => {
-    const schema = AWS_SCHEMAS[node.category][node.service];
-    return (
-      cost + schema.cost.flat + (schema.cost['per-user'] * requestCount) / 100
-    );
-  }, 0);
+  function remove(template: Template) {
+    if (!window.confirm('Delete "' + template.name + '" and all its saved versions?')) return;
+    try {
+      deleteTemplate(window.localStorage, template);
+      clearExport(template.id);
+      setTemplates((current) => current.filter(({ id }) => id !== template.id));
+      setProblem('');
+      if (router.query.template === template.id) {
+        void router.replace('/', undefined, { shallow: true });
+      }
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : 'Could not delete the template.');
+    }
+  }
 
-  return (
-    <div
-      className={`relative flex flex-col text-white hover:border-purple-500 font-custom bg-blockgrey border border-bordergrey p-8 shadow-md rounded-3xl p-6 m-4 w-full sm:w-1/2 md:w-1/3 lg:w-1/4 transition duration-500 ease-in-out transform hover:shadow-purple-glow`}
-    >
-      <div className="mb-12" onClick={editTemplate}>
-        <h2 className="text-2xl font-bold mb-2">{template.name}</h2>
-        <p className="mb-4">{template.description}</p>
-        <ul className="mb-4 pl-4">
-          {template.pros.map((pro: string, index: number) => (
-            <li key={index} className="list-none text-green-500">
-              <span className="mr-2">+</span>
-              {pro}
-            </li>
-          ))}
-        </ul>
-        <ul className="mb-6 pl-4">
-          {template.cons.map((con: string, index: number) => (
-            <li key={index} className="list-none text-red-500">
-              <span className="mr-2">-</span>
-              {con}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="absolute bottom-0 right-0 mb-4 mr-4 w-24 text-center bg-white rounded-full p-2">
-        <p className="text-black">${totalCost.toFixed(2)}</p>
-      </div>
+  return <main className="min-h-screen bg-figmaBlack text-white">
+    <header className={'flex flex-wrap items-center justify-between gap-3 ' + chromeHeader}>
+      <div className="flex min-h-9 items-center gap-2"><HomeIcon /><h1 className={chromeTitle}>Template library</h1></div>
+      <button type="button" className={primary} onClick={() => setCreating(true)}>+ New template</button>
+    </header>
+    {creating && <form className="flex flex-wrap items-end gap-3 border-b border-figmaBorder p-4"
+      onSubmit={(event) => { event.preventDefault(); void create(); }}>
+      <label className="grid gap-1 text-sm">Template name
+        <input autoFocus required maxLength={80} value={name} onChange={(event) => setName(event.target.value)}
+          className="h-9 rounded-md border border-figmaBorder bg-figmaGrey px-3" />
+      </label>
+      <button className={primary} disabled={busy}>Create draft</button>
+      <button type="button" className={button} onClick={() => setCreating(false)}>Cancel</button>
+    </form>}
+    {problem && <p role="alert" className="px-5 py-3 text-sm text-red-300">{problem}</p>}
+    <div className="grid min-h-[32rem] md:grid-cols-[11rem_minmax(0,1fr)_16rem]">
+      <nav aria-label="Library sections" className="flex flex-wrap gap-2 border-figmaBorder p-4 md:flex-col md:border-r">
+        <Link className={libraryRow} aria-current={section === 'mine' ? 'page' : undefined}
+          href={{ pathname: '/', query: selected ? { template: selected.id } : {} }}>My Templates</Link>
+        <Link className={libraryRow} aria-current={section === 'starters' ? 'page' : undefined}
+          href={{ pathname: '/', query: { section: 'starters', ...(selected ? { template: selected.id } : {}) } }}>Starter templates</Link>
+      </nav>
+      <section className="min-w-0 p-4">
+        <h2 className={'mb-4 ' + chromeTitle}>{section === 'mine' ? 'My Templates' : 'Starter templates'}</h2>
+        {section === 'mine' ? <>
+          {!ready ? <p role="status">Loading local templates…</p> : !templates.length
+            ? <p className="text-sm text-textGrey">Create a template or copy a starter to begin.</p>
+            : <ul className={templateGrid}>
+              {templates.map((template) => <li key={template.id}>
+                <Link href={{ pathname: '/', query: { template: template.id } }}
+                  aria-current={selected?.id === template.id ? 'true' : undefined}
+                  className={templateCard + (selected?.id === template.id ? ' border-stratusPurple' : ' border-figmaBorder')}>
+                  <Preview design={template.draft} />
+                  <p className="w-full truncate font-medium" title={template.name}>{template.name}</p>
+                </Link>
+              </li>)}
+            </ul>}
+        </> : <ul className={templateGrid}>
+          {starters.map(({ id, template, design }) => <li key={id}>
+            <button type="button" className={templateCard + ' border-figmaBorder disabled:opacity-60'}
+              disabled={busy} onClick={() => void create(id)}>
+              <Preview design={design} />
+              <span className="block w-full truncate font-medium" title={template.name}>{template.name}</span>
+              <span className="mt-1 line-clamp-2 text-xs leading-4 text-textGrey" title={template.description}>{template.description}</span>
+            </button>
+          </li>)}
+        </ul>}
+      </section>
+      {section === 'mine' && selected && <aside aria-label="Selected template" className="min-w-0 space-y-3 border-figmaBorder p-4 md:border-l">
+        <h2 className={'break-words ' + chromeTitle}>{selected.name}</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link className={primary} href={{ pathname: '/designer', query: { template: selected.id } }}>Open draft</Link>
+          <button type="button" className={button + ' text-red-300'} onClick={() => remove(selected)}>Delete</button>
+        </div>
+        <h3 className="text-sm font-medium">Version history</h3>
+        {selected.versions.length === 0 && <p className="text-sm text-textGrey">No saved versions yet.</p>}
+        <ol className="space-y-2">
+          {[...selected.versions].reverse().map((version) => <li key={version.number}>
+            <Link className={libraryRow + ' flex-wrap gap-x-1 break-words'}
+              href={{ pathname: '/designer', query: { template: selected.id, version: version.number } }}>
+              <span className="font-medium">v{version.number}</span>
+              {Number.isFinite(Date.parse(version.savedAt)) && <>
+                <span aria-hidden="true">·</span><time className="text-xs leading-4 text-textGrey" dateTime={version.savedAt}>{versionTime.format(new Date(version.savedAt))}</time>
+              </>}
+            </Link>
+          </li>)}
+        </ol>
+      </aside>}
     </div>
-  );
+  </main>;
 }
-
-const BuildPage = () => {
-  const [userCount, setUserCount] = useState(0);
-  return (
-    <div className="flex flex-col items-center justify-center min-h-screen py-2">
-      <div className="flex flex-col items-center justify-center min-w-full">
-          <div className="fade-in">
-            <h1 className="text-6xl font-custom m-5 text-center text-white">
-              Our Recommendations
-            </h1>
-            <div className="flex flex-row justify-center flex-wrap">
-              {Object.keys(AWS_TEMPLATES)
-                .sort()
-                .map((key: string) => (
-                  <ArchitectureOption
-                    key={key}
-                    template={AWS_TEMPLATES[key]}
-                    requestCount={userCount}
-                  />
-                ))}
-            </div>
-            <div className="fixed bottom-0 right-0 p-4">
-              <p className="text-white font-custom text-xl mr-2">
-                Estimated Requests:
-              </p>
-              <input
-                type="text"
-                className="text-white text-xl bg-transparent border-b border-white focus:outline-none"
-                value={userCount}
-                onChange={(e) => setUserCount(Number(e.target.value))}
-                placeholder="Enter number of requests"
-              />
-            </div>
-          </div>
-      </div>
-    </div>
-  );
-};
-
-export default BuildPage;

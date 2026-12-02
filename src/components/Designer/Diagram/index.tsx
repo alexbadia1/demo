@@ -4,7 +4,7 @@ import { useAppStore } from '@/redux/hooks';
 import { IGraphNode, IGraphNodeData, NodeType } from '@/redux/designer/models';
 import { Edge } from 'reactflow';
 
-function Diagram() {
+function Diagram({ readOnly = false }: { readOnly?: boolean }) {
   const store = useAppStore();
   const initialGraph = store.getState().graph;
   const initialGraphNodes = initialGraph.graphNodes;
@@ -13,7 +13,7 @@ function Diagram() {
     (nodeId: string, index: number) => ({
         id: nodeId,
         type: NodeType.ICON,
-        position: { 
+        position: initialGraph.positions[nodeId] ?? {
           x: 42 * (index + 1), 
           y: 80 * (index + 1)
         },
@@ -29,8 +29,8 @@ function Diagram() {
         id: edgeId,
         source: initialGraphEdges[edgeId].source,
         target: initialGraphEdges[edgeId].target,
-        sourceHandle: 'right',
-        targetHandle: 'left',
+        sourceHandle: initialGraphEdges[edgeId].sourceHandle ?? 'right',
+        targetHandle: initialGraphEdges[edgeId].targetHandle ?? 'left',
         type: 'step'
       })
   );
@@ -40,6 +40,7 @@ function Diagram() {
       <Graph
         initialNodes={initialNodes}
         initialEdges={initialEdges}
+        readOnly={readOnly}
       />
     </div>
   );

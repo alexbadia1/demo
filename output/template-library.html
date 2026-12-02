@@ -1,0 +1,111 @@
+<section id="stratus-library" aria-label="Stratus template library mockup">
+  <style>
+    #stratus-library { color-scheme: light dark; color:light-dark(#272637,#f2eef9); background:light-dark(#faf9fc,#1a1921); font:14px/1.45 system-ui,sans-serif; --border:light-dark(#e4dfed,#373344); --panel:light-dark(#f0edf6,#221f2b); --muted:light-dark(#635c71,#b6aec6); --accent:light-dark(#6243a1,#cbb4ff); }
+    #stratus-library * { box-sizing:border-box; }
+    #stratus-library h2,#stratus-library h3,#stratus-library p { margin:0; }
+    #stratus-library .top,#stratus-library .row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    #stratus-library .top { padding:14px 20px; border-bottom:1px solid var(--border); }
+    #stratus-library .shell { display:grid; grid-template-columns:150px 1fr 220px; min-height:360px; }
+    #stratus-library nav,#stratus-library main,#stratus-library aside { padding:16px; min-width:0; }
+    #stratus-library nav,#stratus-library aside { background:var(--panel); }
+    #stratus-library nav { border-right:1px solid var(--border); display:grid; align-content:start; gap:7px; }
+    #stratus-library aside { border-left:1px solid var(--border); }
+    #stratus-library button,#stratus-library input { font:inherit; color:inherit; }
+    #stratus-library button { border:1px solid var(--border); background:light-dark(#fff,#2c2837); border-radius:7px; padding:7px 10px; text-align:left; }
+    #stratus-library button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); }
+    #stratus-library .primary { background:light-dark(#6545a5,#cbb4ff); color:light-dark(#fff,#221833); }
+    #stratus-library .muted { color:var(--muted); font-size:12px; }
+    #stratus-library .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px; margin-top:14px; }
+    #stratus-library .tile { display:grid; gap:3px; min-width:0; }
+    #stratus-library .mini { display:flex; align-items:center; justify-content:center; gap:5px; min-height:70px; margin-bottom:4px; border-radius:4px; background:var(--panel); color:var(--accent); }
+    #stratus-library .mini span { border:1px solid var(--border); padding:2px 5px; border-radius:4px; }
+    #stratus-library .versions { display:grid; gap:6px; margin:12px 0; }
+    #stratus-library .dialog { padding:12px 16px; border-bottom:1px solid var(--border); background:var(--panel); }
+    #stratus-library .dialog label { display:block; margin-bottom:8px; }
+    #stratus-library input { background:light-dark(#fff,#1a1921); border:1px solid var(--border); padding:6px; border-radius:5px; max-width:100%; }
+    @media(max-width:700px) { #stratus-library .shell { grid-template-columns:1fr; } #stratus-library nav { display:flex; flex-wrap:wrap; border-right:0; border-bottom:1px solid var(--border); } #stratus-library aside { border-left:0; border-top:1px solid var(--border); } }
+  </style>
+  <header class="top"><strong>Stratus / Template library</strong><button type="button" class="primary" data-new>+ New template</button></header>
+  <form class="dialog" hidden><label>Template name <input name="name" required maxlength="60"></label><button class="primary">Create draft</button> <button type="button" data-cancel>Cancel</button></form>
+  <div class="shell">
+    <nav aria-label="Library sections"><button type="button" data-section="mine" aria-pressed="true">My templates</button><button type="button" data-section="starters" aria-pressed="false">Starter templates</button></nav>
+    <main><h2>My templates</h2><div class="tiles"></div></main>
+    <aside aria-label="Template details"><h3></h3><p class="muted" data-summary></p><div class="versions"></div><div class="row" data-actions></div><p class="muted" role="status"></p></aside>
+  </div>
+  <script>
+    (() => {
+      const root = document.getElementById('stratus-library');
+      const drafts = [
+        { title: 'Serverless API', services: ['API', 'Lambda', 'DynamoDB'], versions: ['Initial API', 'Add table access', 'Add IAM route'] },
+        { title: 'Queue worker', services: ['SQS', 'Lambda'], versions: ['Initial worker'] },
+      ];
+      const starters = [
+        { title: 'S3 static site', services: ['S3'] },
+        { title: 'Static site with CDN', services: ['S3', 'CloudFront'] },
+        { title: 'Static site with DNS', services: ['S3', 'CDN', 'DNS'] },
+      ];
+      const form = root.querySelector('form');
+      const status = root.querySelector('[role="status"]');
+      let section = 'mine';
+      let selected = 0;
+      let version = null;
+      function button(label, action, pressed) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.textContent = label;
+        if (pressed !== undefined) item.setAttribute('aria-pressed', pressed);
+        item.onclick = action;
+        return item;
+      }
+      function render() {
+        const list = section === 'mine' ? drafts : starters;
+        const template = list[selected];
+        root.querySelector('main h2').textContent = section === 'mine' ? 'My templates' : 'Starter templates';
+        root.querySelectorAll('[data-section]').forEach(item => item.setAttribute('aria-pressed', item.dataset.section === section));
+        root.querySelector('.tiles').replaceChildren(...list.map((entry, index) => {
+          const tile = button('', () => { selected = index; version = null; status.textContent = ''; render(); }, index === selected);
+          tile.className = 'tile';
+          const preview = document.createElement('div');
+          preview.className = 'mini';
+          preview.setAttribute('aria-hidden', 'true');
+          entry.services.forEach((service, i) => {
+            if (i) preview.append('→');
+            const label = document.createElement('span');
+            label.textContent = service;
+            preview.append(label);
+          });
+          if (!entry.services.length) preview.textContent = 'Blank canvas';
+          tile.append(preview, entry.title);
+          return tile;
+        }));
+        root.querySelector('aside h3').textContent = template.title;
+        root.querySelector('[data-summary]').textContent = template.versions ? 'Version history' : 'Built-in starter';
+        root.querySelector('.versions').replaceChildren(...(template.versions ?? []).map((note, i) =>
+          button('v' + (i + 1) + ' · ' + note, () => { version = i; status.textContent = ''; render(); }, i === version)).reverse());
+        root.querySelector('[data-actions]').replaceChildren(template.versions
+          ? button(version === null ? 'Open draft' : 'Open v' + (version + 1), () => {
+              status.textContent = version === null ? 'Designer opens the editable draft.' : 'Designer opens this version for preview.';
+            })
+          : button('Use starter', () => {
+              drafts.unshift({ title: template.title, services: [...template.services], versions: [] });
+              section = 'mine'; selected = 0; version = null; render();
+              status.textContent = 'Starter copied to My templates.';
+            }));
+        if (template.versions && !template.versions.length) root.querySelector('.versions').textContent = 'No saved versions yet';
+      }
+      root.querySelectorAll('[data-section]').forEach(item => item.onclick = () => {
+        section = item.dataset.section; selected = 0; version = null; status.textContent = ''; render();
+      });
+      root.querySelector('[data-new]').onclick = () => { form.hidden = false; form.elements.name.focus(); };
+      root.querySelector('[data-cancel]').onclick = () => { form.hidden = true; };
+      form.onsubmit = event => {
+        event.preventDefault();
+        const name = form.elements.name.value.trim();
+        if (!name) return;
+        drafts.unshift({ title: name, services: [], versions: [] });
+        form.reset(); form.hidden = true; section = 'mine'; selected = 0; version = null; render();
+      };
+      render();
+    })();
+  </script>
+</section>

@@ -6,13 +6,16 @@ import type { ExportGraph } from '@/terraform/graph';
 import AWS_SCHEMAS from '@/schema/aws/schema';
 import _ from 'lodash';
 
-export interface GraphState {
-  focusedNodeId: string | null;
+export interface Design {
+  positions: Record<string, { x: number; y: number }>;
   graphNodes: Record<string, IService>;
   graphEdges: Record<string, IGraphEdge>;
 }
 
-const initialState: GraphState = { focusedNodeId: null, graphNodes: {}, graphEdges: {} };
+export interface GraphState extends Design {
+  focusedNodeId: string | null;
+}
+const initialState: GraphState = { focusedNodeId: null, graphNodes: {}, graphEdges: {}, positions: {} };
 const edgeKey = ({ source, target }: IGraphEdge) => JSON.stringify([source, target]);
 
 export const graphSlice = createSlice({
@@ -26,10 +29,11 @@ export const graphSlice = createSlice({
       state.focusedNodeId = null;
     },
     addGraphNode: (state, action: PayloadAction<IAddGraphNode>) => {
-      const { category, service, nodeId, terraform } = action.payload;
+      const { category, service, nodeId, terraform, position } = action.payload;
       const template = AWS_SCHEMAS[category]?.[service];
       if (!template) return;
       state.graphNodes[nodeId] = { ..._.cloneDeep(template), catalogKey: service, ...(terraform ? { terraform } : {}) };
+      if (position) state.positions[nodeId] = position;
     },
     updateGraphNode: (state, action: PayloadAction<IUpdateGraphNode>) => {
       const { nodeId, updatedSchema } = action.payload;
@@ -37,6 +41,7 @@ export const graphSlice = createSlice({
     },
     removeGraphNode: (state, action: PayloadAction<string>) => {
       delete state.graphNodes[action.payload];
+      delete state.positions[action.payload];
       if (state.focusedNodeId === action.payload) state.focusedNodeId = null;
       for (const [key, edge] of Object.entries(state.graphEdges)) {
         if (edge.source === action.payload || edge.target === action.payload) delete state.graphEdges[key];
@@ -44,18 +49,31 @@ export const graphSlice = createSlice({
     },
     addGraphEdge: (state, action: PayloadAction<IGraphEdge>) => {
       const edge = action.payload;
-      if (state.graphNodes[edge.source] && state.graphNodes[edge.target]) state.graphEdges[edgeKey(edge)] = edge;
+      if (state.graphNodes[edge.source] && state.graphNodes[edge.target]) {
+        const previous = state.graphEdges[edgeKey(edge)];
+        state.graphEdges[edgeKey(edge)] = {
+          ...edge,
+          sourceHandle: edge.sourceHandle === undefined ? previous?.sourceHandle : edge.sourceHandle,
+          targetHandle: edge.targetHandle === undefined ? previous?.targetHandle : edge.targetHandle,
+        };
+      }
     },
     removeGraphEdge: (state, action: PayloadAction<IGraphEdge>) => {
       delete state.graphEdges[edgeKey(action.payload)];
     },
+    setPositions: (state, action: PayloadAction<Design['positions']>) => {
+      for (const [id, position] of Object.entries(action.payload)) {
+        if (state.graphNodes[id]) state.positions[id] = position;
+      }
+    },
+    loadDesign: (_, action: PayloadAction<Design>) => ({ ...action.payload, focusedNodeId: null }),
     reset: () => initialState,
   },
 });
 
 export const {
   setFocusedNodeId, removeFocusedNodeId, addGraphNode, updateGraphNode,
-  removeGraphNode, addGraphEdge, removeGraphEdge, reset,
+  removeGraphNode, addGraphEdge, removeGraphEdge, setPositions, loadDesign, reset,
 } = graphSlice.actions;
 
 export const getFocusedNodeId = (state: RootState) => state.graph.focusedNodeId;
@@ -64,7 +82,7 @@ export const getFocusedSchema = (state: RootState) =>
 export const getGraph = (state: RootState) => state.graph;
 export const graphReducer = graphSlice.reducer;
 
-export function exportGraph(graph: GraphState, region: string): ExportGraph {
+export function exportGraph(graph: Design, region: string): ExportGraph {
   return {
     version: 1,
     region,

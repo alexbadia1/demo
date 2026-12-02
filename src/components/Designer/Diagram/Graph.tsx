@@ -4,6 +4,7 @@ import ReactFlow, {
   ConnectionMode,
   Edge,
   MarkerType,
+  NodeChange,
   ReactFlowInstance,
   SelectionMode,
   addEdge,
@@ -27,6 +28,7 @@ import {
   removeGraphEdge,
   removeGraphNode,
   setFocusedNodeId,
+  setPositions,
 } from '@/redux/designer/slice/graphSlice';
 import { IconNode } from './Node';
 
@@ -34,10 +36,11 @@ import 'reactflow/dist/style.css';
 
 interface IGraphProps {
   initialNodes: Array<IGraphNode>;
-  initialEdges: any;
+  initialEdges: Edge[];
+  readOnly: boolean;
 }
 
-function Graph({ initialNodes, initialEdges }: IGraphProps) {
+function Graph({ initialNodes, initialEdges, readOnly }: IGraphProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
@@ -67,8 +70,9 @@ function Graph({ initialNodes, initialEdges }: IGraphProps) {
     event.dataTransfer.dropEffect = 'move';
   }, []);
 
-  const onDrop = (event: any) => {
+  const onDrop = (event: React.DragEvent) => {
     event.preventDefault();
+    if (readOnly) return;
 
     let dragData: IGraphDragData | undefined;
 
@@ -111,6 +115,7 @@ function Graph({ initialNodes, initialEdges }: IGraphProps) {
         nodeId: newNode.id,
         category: newNode.data.category,
         service: newNode.data.service,
+        position,
       })
     );
 
@@ -118,14 +123,15 @@ function Graph({ initialNodes, initialEdges }: IGraphProps) {
       dispatch(setFocusedNodeId(newNode.id));
     }
 
-    setNodes([...nodes, newNode]);
+    setNodes((current) => [...current, newNode]);
   };
 
   //
   // Reactflow: Node Event Callbacks
   //
 
-  const onNodesDelete = (deleted: Array<any>) => {
+  const onNodesDelete = (deleted: Array<{ id: string }>) => {
+    if (readOnly) return;
     if (focusedNodeId) {
       deleted.find((node) => {
         if (node.id === focusedNodeId) {
@@ -143,18 +149,22 @@ function Graph({ initialNodes, initialEdges }: IGraphProps) {
   //
 
   const onConnect = (connection: Connection) => {
+    if (readOnly || !connection.source || !connection.target) return;
     if (edges.some((edge) => edge.source === connection.source && edge.target === connection.target)) return;
     setEdges((eds) => addEdge(connection, eds));
     if (connection.target) dispatch(setFocusedNodeId(connection.target));
     dispatch(
       addGraphEdge({
         source: connection.source as string,
-        target: connection.target as string,
+        target: connection.target,
+        sourceHandle: connection.sourceHandle,
+        targetHandle: connection.targetHandle,
       })
     );
   };
 
   const onEdgesDelete = (deleted: Edge[]) => {
+    if (readOnly) return;
     for (const edge of deleted) {
       dispatch(
         removeGraphEdge({
@@ -165,6 +175,17 @@ function Graph({ initialNodes, initialEdges }: IGraphProps) {
     }
   };
 
+  function updateNodes(changes: NodeChange[]) {
+    if (readOnly) {
+      onNodesChange(changes.filter((change) => change.type === 'select' || change.type === 'dimensions'));
+      return;
+    }
+    onNodesChange(changes);
+    const positions = changes.flatMap((change) =>
+      change.type === 'position' && change.position && !change.dragging ? [[change.id, change.position] as const] : []);
+    if (positions.length) dispatch(setPositions(Object.fromEntries(positions)));
+  }
+
   const nodeTypes = useMemo(() => ({ iconNode: IconNode }), []);
 
   return (
@@ -173,12 +194,21 @@ function Graph({ initialNodes, initialEdges }: IGraphProps) {
         <ReactFlow
           nodes={nodes}
           edges={displayedEdges}
-          onNodesChange={onNodesChange}
+          nodesDraggable={!readOnly}
+          nodesConnectable={!readOnly}
+          deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
+          onNodesChange={updateNodes}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
           onInit={setReactFlowInstance}
           onNodesDelete={onNodesDelete}
           onEdgesDelete={onEdgesDelete}
+          onNodeDragStop={(_, node, dragged) => {
+            if (!readOnly) dispatch(setPositions(Object.fromEntries([...dragged, node].map(({ id, position }) => [id, position]))));
+          }}
+          onSelectionDragStop={(_, dragged) => {
+            if (!readOnly) dispatch(setPositions(Object.fromEntries(dragged.map(({ id, position }) => [id, position]))));
+          }}
           nodeTypes={nodeTypes}
           defaultEdgeOptions={{
             type: 'step',

@@ -1,6 +1,7 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { RootState } from '../../store';
+import type { RootState } from '../../store';
 import AWS_SCHEMAS from '@/schema/aws/schema';
+import { loadDesign } from './graphSlice';
 
 export interface IFilteredAwsServices {
   [key: string]: Array<string>;
@@ -14,7 +15,7 @@ export type AccordianState = {
 export const accordianSlice = createSlice({
   name: 'accordian',
   initialState: {
-    query: null as string | null,
+    query: '',
     filteredAwsServices: null as IFilteredAwsServices | null,
   } as AccordianState,
   reducers: {
@@ -49,7 +50,9 @@ export const accordianSlice = createSlice({
       state.query = '';
     },
   },
-  extraReducers: () => {},
+  extraReducers: (builder) => {
+    builder.addCase(loadDesign, () => ({ query: '', filteredAwsServices: null }));
+  },
 });
 
 export const { setQuery, applyQuery, removeQuery } = accordianSlice.actions;

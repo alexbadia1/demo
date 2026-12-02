@@ -12,6 +12,7 @@ export interface IAddGraphNode extends PayloadArgs {
   category: string;
   service: string;
   terraform?: ExportSettings;
+  position?: { x: number; y: number };
 }
 
 export interface IUpdateGraphNode extends PayloadArgs {
