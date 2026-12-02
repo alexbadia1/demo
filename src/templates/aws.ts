@@ -195,9 +195,9 @@ export const AWS_TEMPLATES: { [key: string]: ITemplate } = {
   },
   'File Upload Processor': {
     name: 'File Upload Processor',
-    description: 'Process S3 uploads under incoming/. Enter the bucket owner account ID.',
+    description: 'Process S3 uploads under incoming/ with a Lambda notification.',
     pros: ['Prefix-filtered notifications', 'Bucket-scoped invocation'],
-    cons: ['Requires access to the configured ECR image and the bucket owner account ID'],
+    cons: ['Requires access to the configured ECR image'],
     graphBuilder() {
       const { lambda, role, executionRole } = lambdaWithRole('file-upload-processor');
       const bucket: IAddGraphNode = {

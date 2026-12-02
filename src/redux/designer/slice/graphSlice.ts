@@ -2,6 +2,7 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import type { RootState } from '../../store';
 import type { IGraphEdge, IService } from '../models';
 import type { IAddGraphNode, IUpdateGraphNode } from '../payload';
+import { LAMBDA_DEFAULTS } from '@/terraform/graph';
 import type { ExportGraph } from '@/terraform/graph';
 import AWS_SCHEMAS from '@/schema/aws/schema';
 import _ from 'lodash';
@@ -42,7 +43,11 @@ export const graphSlice = createSlice({
       const { category, service, nodeId, terraform, position } = action.payload;
       const template = AWS_SCHEMAS[category]?.[service];
       if (!template) return;
-      state.graphNodes[nodeId] = { ..._.cloneDeep(template), catalogKey: service, ...(terraform ? { terraform } : {}) };
+      const settings = category === 'Compute' && service === 'Lambda'
+        && (!terraform?.type || terraform.type === 'aws_lambda_function')
+        ? { ...terraform, values: { ...LAMBDA_DEFAULTS, ...terraform?.values } }
+        : terraform;
+      state.graphNodes[nodeId] = { ..._.cloneDeep(template), catalogKey: service, ...(settings ? { terraform: settings } : {}) };
       if (position) state.positions[nodeId] = position;
     },
     updateGraphNode: (state, action: PayloadAction<IUpdateGraphNode>) => {

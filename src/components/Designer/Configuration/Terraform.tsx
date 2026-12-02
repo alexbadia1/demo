@@ -3,8 +3,9 @@ import type { IService } from '@/redux/designer/models';
 import { useAppDispatch, useAppSelector } from '@/redux/hooks';
 import { addGraphEdge, edgeKey, getGraph, setFocusedNodeId, updateGraphNode } from '@/redux/designer/slice/graphSlice';
 import { omissionReason, variants, variantSchema, writable } from '@/terraform/catalog';
-import { defaultBindings } from '@/terraform/graph';
+import { defaultBindings, LAMBDA_DEFAULTS } from '@/terraform/graph';
 import { relationshipOptions } from '@/terraform/relationships';
+import { accountRules } from '@/terraform/account-defaults';
 import type { ExportSettings, PortBinding } from '@/terraform/graph';
 
 import { control, labelStyle as fieldLabel, TerraformField, TerraformForm } from './TerraformFields';
@@ -56,8 +57,15 @@ export default function TerraformSettings({ node, nodeId }: { node: IService; no
         <label className={fieldLabel}>
           <input type="checkbox" checked={optional} onChange={(event) => setOptional(event.target.checked)} /> Show optional fields
         </label>
-        <TerraformForm key={type} block={block} values={node.terraform?.values ?? {}}
-          update={(values) => save({ ...node.terraform, values })} hints={fieldHints[type] ?? {}} optional={optional} bound={bound} />
+        <TerraformForm key={type} block={block} values={type === 'aws_lambda_function'
+          ? { ...LAMBDA_DEFAULTS, ...node.terraform?.values } : node.terraform?.values ?? {}}
+          update={(values) => save({ ...node.terraform, values })} hints={{
+            ...Object.fromEntries((accountRules[type] ?? []).map(({ path, when }) => [path, {
+              required: false,
+              help: when ? 'Uses the deployment account when this field applies.' : 'Leave blank to use the deployment account.',
+            }])),
+            ...fieldHints[type],
+          }} optional={optional} bound={bound} />
       </> : <PresetFields node={node} mode={mode}
         update={(updatedSchema) => dispatch(updateGraphNode({ nodeId, updatedSchema }))} />}
       </>}

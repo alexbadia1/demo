@@ -86,10 +86,11 @@ export function applyRelationshipEffects<T extends Resource>(
         case 's3-lambda':
         case 'sns-lambda': {
           const bucket = option.effect === 's3-lambda';
-          const account = edge.settings?.accountId;
+          const rawAccount = edge.settings?.accountId;
+          const account = typeof rawAccount === 'string' ? rawAccount.trim() : rawAccount;
           const prefix = edge.settings?.prefix;
-          if (bucket && (typeof account !== 'string' || !/^\d{12}$/.test(account))) {
-            throw new Error('Enter the 12-digit AWS account ID that owns the bucket.');
+          if (bucket && account !== undefined && account !== '' && (typeof account !== 'string' || !/^\d{12}$/.test(account))) {
+            throw new Error('Enter a 12-digit bucket owner account ID or leave it blank to use the deployment account.');
           }
           if (bucket && (bucketNotifications.has(source.id) || (prefix !== undefined &&
               (typeof prefix !== 'string' || prefix.includes('*'))))) {
@@ -101,7 +102,7 @@ export function applyRelationshipEffects<T extends Resource>(
           emit('aws_lambda_permission', name, {
             statement_id: name, action: 'lambda:InvokeFunction', function_name: ref(target, 'arn'),
             principal: bucket ? 's3.amazonaws.com' : 'sns.amazonaws.com', source_arn: ref(source, 'arn'),
-            ...(bucket ? { source_account: account } : {}),
+            ...(bucket && account ? { source_account: account } : {}),
           });
           const meta = { depends_on: new Expression('[aws_lambda_permission.' + name + ']') };
           if (bucket) {

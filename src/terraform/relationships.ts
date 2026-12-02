@@ -145,7 +145,7 @@ const integrationOptions: Array<RelationshipOption & { from: string; to: string 
     description: 'Creates a bucket notification and grants invocation to the specified bucket and account.',
     effect: 's3-lambda', from: 'aws_s3_bucket', to: 'aws_lambda_function', actions: ['lambda:InvokeFunction'],
     settings: [
-      { key: 'accountId', label: 'Bucket owner account ID', defaultValue: '' },
+      { key: 'accountId', label: 'Bucket owner account ID (optional)', defaultValue: 'Use deployment account' },
       { key: 'prefix', label: 'Object key prefix', defaultValue: '' },
     ] },
   { id: 'sns-invokes-lambda', label: 'Invokes Lambda on topic messages',

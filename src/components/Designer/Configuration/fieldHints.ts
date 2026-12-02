@@ -1,4 +1,5 @@
 export interface FieldHint {
+  required?: boolean;
   label?: string;
   help?: string;
   choices?: Record<string, string>;
@@ -43,6 +44,7 @@ export const fieldHints: Record<string, Record<string, FieldHint>> = {
     enable_dns_hostnames: { label: 'DNS hostnames', common: true },
   },
   aws_lambda_function: {
+    role: { label: 'Execution role ARN', required: false, help: 'Leave blank to generate a role, or supply an ARN or connect an IAM role.' },
     package_type: { label: 'Deployment package', choices: { Zip: 'ZIP archive', Image: 'Container image' }, common: true },
     runtime: { common: true, showWhen: (v) => v.package_type !== 'Image' },
     handler: { common: true, showWhen: (v) => v.package_type !== 'Image' },

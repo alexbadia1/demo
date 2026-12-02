@@ -17,7 +17,7 @@ jobs:
           node-version: '22'
       - uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: '1.11.4'
+          terraform_version: '1.17.2'
           terraform_wrapper: false
       - run: npm install
       - run: npx tsc --noEmit --incremental false

@@ -151,10 +151,10 @@ export default function Library() {
         <Link className={libraryRow} aria-current={section === 'mine' ? 'page' : undefined}
           href={{ pathname: '/', query: selected ? { template: selected.id } : {} }}>My Templates</Link>
         <Link className={libraryRow} aria-current={section === 'starters' ? 'page' : undefined}
-          href={{ pathname: '/', query: { section: 'starters', ...(selected ? { template: selected.id } : {}) } }}>Starter templates</Link>
+          href={{ pathname: '/', query: { section: 'starters', ...(selected ? { template: selected.id } : {}) } }}>Starter Templates</Link>
       </nav>
       <section className="min-w-0 p-4">
-        <h2 className={'mb-4 ' + chromeTitle}>{section === 'mine' ? 'My Templates' : 'Starter templates'}</h2>
+        <h2 className={'mb-4 ' + chromeTitle}>{section === 'mine' ? 'My Templates' : 'Starter Templates'}</h2>
         {section === 'mine' && !ready && <p role="status" className="mb-3 text-sm">Loading local templates…</p>}
         <ul className={templateGrid}>
           <li>

@@ -1,3 +1,5 @@
+export const LAMBDA_DEFAULTS = { memory_size: 128, timeout: 3 };
+
 export interface PortBinding {
   output: string;
   input: string;

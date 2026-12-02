@@ -24,6 +24,7 @@ const handler = require('../src/pages/api/terraform').default;
 const { compileGraph, parseGraph } = require('../src/terraform/compiler');
 const { coverage, resources, modules } = require('../src/terraform/catalog');
 const { Expression, body } = require('../src/terraform/hcl');
+const { accountExclusions, accountRules, applyAccountDefaults } = require('../src/terraform/account-defaults');
 const { relationshipOptions, relationshipCoverage } = require('../src/terraform/relationships');
 const { AWS_TEMPLATES } = require('../src/templates/aws');
 const { captureDesign, createTemplate, deleteTemplate, listTemplates, readTemplate, starterDesign, updateTemplate } = require('../src/templates/library');
@@ -117,15 +118,43 @@ for (const [title, file, expected] of appStarters) {
   assert.ok(compileGraph(incomplete).errors.some(({ message }) => /container image URI/.test(message)));
   const upload = input.edges.find(({ relationship }) => relationship === 's3-object-created-invokes-lambda');
   if (upload) {
-    assert.ok(compileGraph(input).errors.some(({ message }) => /owns the bucket/.test(message)));
-    input.edges = input.edges.map((edge) => edge === upload
-      ? { ...edge, settings: { ...edge.settings, accountId: '123456789012' } } : edge);
+    const invalidAccount = { ...input, edges: input.edges.map((edge) => edge === upload
+      ? { ...edge, settings: { ...edge.settings, accountId: 'invalid' } } : edge) };
+    assert.ok(compileGraph(invalidAccount).errors.some(({ message }) => /12-digit bucket owner account ID/.test(message)));
   }
   const result = verify('starter-' + file, input);
   assert.match(result.terraformConfig, expected);
   assert.match(result.terraformConfig, /role = aws_iam_role\.[\w-]+\.arn/);
+  assert.match(result.terraformConfig, /memory_size = 128/);
+  assert.match(result.terraformConfig, /timeout = 3/);
+  assert.doesNotMatch(result.terraformConfig, /resource "aws_iam_role" "[^"]+_execution"/);
+  if (upload) {
+    assert.match(result.terraformConfig, /data "aws_caller_identity" "stratus_current" \{\}/);
+    assert.match(result.terraformConfig, /source_account = data\.aws_caller_identity\.stratus_current\.account_id/);
+  }
   if (file === 'serverless-api') assert.match(result.terraformConfig, /"DYNAMODB_TABLE_NAME" = aws_dynamodb_table\./);
 }
+
+const lambdaDefaults = graph({
+  function: node('Compute', 'Lambda', {
+    function_name: 'default-role-test', package_type: 'Image',
+    image_uri: '123456789012.dkr.ecr.us-east-2.amazonaws.com/helloworld:v1',
+  }),
+});
+const defaultLambda = verify('lambda-defaults', lambdaDefaults);
+assert.match(defaultLambda.terraformConfig, /role = aws_iam_role\.node_function_execution\.arn/);
+assert.match(defaultLambda.terraformConfig, /memory_size = 128/);
+assert.match(defaultLambda.terraformConfig, /timeout = 3/);
+const configuredLambda = {
+  ...lambdaDefaults.nodes.function, settings: { values: {
+    ...lambdaDefaults.nodes.function.settings.values,
+    memory_size: 512, timeout: 30, role: 'arn:aws:iam::123456789012:role/existing-lambda',
+  } },
+};
+const overridden = compileGraph(graph({ function: configuredLambda })).terraformConfig;
+assert.match(overridden, /memory_size = 512/);
+assert.match(overridden, /timeout = 30/);
+assert.doesNotMatch(overridden, /resource "aws_iam_role"/);
 
 const legacy = verify('legacy', {
   graphServices: {
@@ -326,6 +355,56 @@ assert.equal(catalog.length, 313);
 assert.ok(catalog.every((entry) => entry.types.length || entry.reason));
 assert.ok(catalog.filter((entry) => entry.types.length).length > 140);
 const types = new Set(catalog.flatMap((entry) => entry.types).filter((type) => !modules[type]));
+
+function accountFields(schema, parent) {
+  const attributes = Object.entries(schema.attributes).flatMap(([name, field]) => {
+    const path = parent + '.' + name;
+    const own = (!field.computed || field.optional || field.required) && /account|owner|principal|catalog_id|registry_id|catalog$|registry$/i.test(name)
+      ? [path] : [];
+    return field.nested ? own.concat(accountFields(field.nested, path)) : own;
+  });
+  return attributes.concat(Object.entries(schema.blocks).flatMap(([name, block]) => accountFields(block, parent + '.' + name)));
+}
+
+const scannedFields = Object.entries({ ...resources, ...Object.fromEntries(
+  Object.entries(modules).map(([type, module]) => [type, module.schema]),
+) }).flatMap(([type, schema]) => accountFields(schema, type)).sort();
+const defaultedFields = Object.entries(accountRules).flatMap(([type, rules]) => rules.map(({ path }) => type + '.' + path));
+assert.deepEqual(scannedFields, [...defaultedFields, ...Object.keys(accountExclusions)].sort());
+
+const caller = new Expression('data.aws_caller_identity.stratus_current.account_id');
+const account = () => caller;
+for (const [type, rules] of Object.entries(accountRules)) {
+  for (const rule of rules) {
+    const fields = rule.path.split('.');
+    const key = fields.pop();
+    const siblings = type === 'aws_lambda_permission' ? { principal: 's3.amazonaws.com' }
+      : type === 'aws_redshift_cluster' ? { snapshot_identifier: 'sample' } : {};
+    const nest = (value) => fields.reduceRight((child, field) => ({ [field]: [child] }), value);
+    const read = (value) => fields.reduce((parent, field) => parent[field][0], value)[key];
+    assert.deepEqual(read(applyAccountDefaults(type, nest(siblings), account)), rule.collection ? [caller] : caller);
+    const explicit = rule.collection ? ['123456789012'] : '123456789012';
+    assert.deepEqual(read(applyAccountDefaults(type, nest({ ...siblings, [key]: explicit }), account)), explicit);
+  }
+}
+assert.deepEqual(applyAccountDefaults('aws_cloudwatch_metric_alarm', { metric_query: [{ expression: 'm1 + m2' }] }, account),
+  { metric_query: [{ expression: 'm1 + m2' }] });
+assert.deepEqual(applyAccountDefaults('aws_redshift_cluster', { snapshot_arn: 'arn:example' }, account), { snapshot_arn: 'arn:example' });
+assert.deepEqual(applyAccountDefaults('aws_glue_catalog_database', { name: 'example' }, account), { name: 'example', catalog_id: caller });
+assert.deepEqual(applyAccountDefaults('aws_lambda_permission', { principal: 'events.amazonaws.com' }, account),
+  { principal: 'events.amazonaws.com' });
+
+const accountFixture = verify('account-defaults', graph({
+  inspector: node('Security-Identity-Compliance', 'Inspector', { resource_types: ['EC2'] }),
+  database: node('Analytics', 'Glue', { name: 'account_default_test', target_database: [{ database_name: 'existing' }] }),
+  workgroup: node('Analytics', 'Athena', {
+    name: 'account-default-test',
+    configuration: [{ result_configuration: [{ output_location: 's3://example-results/results/' }] }],
+  }),
+})).terraformConfig;
+assert.equal((accountFixture.match(/data "aws_caller_identity" "stratus_current"/g) ?? []).length, 1);
+assert.match(accountFixture, /account_ids = \[data\.aws_caller_identity\.stratus_current\.account_id\]/);
+assert.match(accountFixture, /expected_bucket_owner = data\.aws_caller_identity\.stratus_current\.account_id/);
 
 // The provider schema omits some exactly-one-of and required nested block rules.
 const fixtureFields = {

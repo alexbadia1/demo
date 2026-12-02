@@ -1,8 +1,9 @@
 import { AWS_PROVIDER_VERSION, catalogHas, modules, omissionReason, resources, variants, variantSchema, writable } from './catalog';
-import { defaultBindings } from './graph';
+import { defaultBindings, LAMBDA_DEFAULTS } from './graph';
 import type { ExportGraph, ExportNode } from './graph';
 import { relationshipOptions } from './relationships';
 import { applyRelationshipEffects } from './relationship-effects';
+import { applyAccountDefaults } from './account-defaults';
 import type { SelectedRelationship } from './relationship-effects';
 import { body, Expression, expression, literal, own, record } from './hcl';
 
@@ -245,7 +246,7 @@ export function compileGraph(graph: ExportGraph) {
   function emit(type: string, name: string, values: Record<string, unknown>, meta: Record<string, Expression> = {}) {
     const key = type + '.' + name;
     if (output.has(key)) throw new Error('Duplicate Terraform resource ' + key);
-    const fields = body(resources[type], values, type);
+    const fields = body(resources[type], applyAccountDefaults(type, values, deploymentAccount), type);
     const extra = Object.keys(meta).sort().map((field) => '  ' + field + ' = ' + expression(meta[field]));
     output.set(key, 'resource ' + literal(type) + ' ' + literal(name) + ' {\n' + [...extra, fields].filter(Boolean).join('\n') + '\n}');
   }
@@ -258,9 +259,29 @@ export function compileGraph(graph: ExportGraph) {
         if (own(values, input)) errors.push({ nodeId: node.id, message: 'Multiple connections bind ' + input });
         values[input] = Array.from(sources.keys()).sort().map((id) => sources.get(id));
       });
+      if (node.type === 'aws_lambda_function') {
+        values.memory_size ??= LAMBDA_DEFAULTS.memory_size;
+        values.timeout ??= LAMBDA_DEFAULTS.timeout;
+        if (values.role === undefined || values.role === null || values.role === '') {
+          const roleName = node.name + '_execution';
+          emit('aws_iam_role', roleName, {
+            name_prefix: 'stratus-lambda-',
+            assume_role_policy: JSON.stringify({
+              Version: '2012-10-17',
+              Statement: [{ Effect: 'Allow', Action: 'sts:AssumeRole', Principal: { Service: 'lambda.amazonaws.com' } }],
+            }),
+          });
+          values.role = new Expression('aws_iam_role.' + roleName + '.arn');
+        }
+      }
     }
     effective.set(node.id, values);
   });
+  function deploymentAccount() {
+    const address = 'data.aws_caller_identity.stratus_current';
+    output.set(address, 'data "aws_caller_identity" "stratus_current" {}');
+    return new Expression(address + '.account_id');
+  }
   applyRelationshipEffects(selections, effective, ref, emit, (edge, message) => errors.push({ edge, message }));
   for (const node of Array.from(nodes.values())) {
     try {

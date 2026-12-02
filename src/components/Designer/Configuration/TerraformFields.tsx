@@ -79,7 +79,7 @@ export function TerraformField(props: FieldProps) {
   const id = useId();
   const hint = hints[path] ?? {};
   const label = (hint.label ?? title(name)) + (hint.unit ? ' (' + hint.unit + ')' : '');
-  const required = field.required || !!field.min;
+  const required = hint.required ?? (field.required || !!field.min);
   const reset = !required && value !== undefined && <button type="button" className={link} onClick={() => update(undefined)}>Reset to default</button>;
   const type = field.type;
   const nested = field.nested;
@@ -89,6 +89,7 @@ export function TerraformField(props: FieldProps) {
         {label}{required && ' *'}{Array.isArray(value) ? ' (' + value.length + ')' : record(value) ? ' (' + Object.keys(value).length + ')' : ''}
       </summary>
       <div className="mt-2 space-y-2">
+        {hint.help && <p className={labelStyle}>{hint.help}</p>}
         {field.min !== undefined && <p className={labelStyle}>Minimum entries: {field.min}</p>}
         <StructuredField {...props} label={label} />
         <details className="text-xs text-textGrey">
