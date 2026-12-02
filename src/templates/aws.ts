@@ -15,13 +15,15 @@ export interface IGraphBuilder {
   graphEdges: Array<IGraphEdge>;
 }
 
+const lambdaStarterImage = '123456789012.dkr.ecr.us-east-2.amazonaws.com/helloworld:v1';
+
 function lambdaWithRole(name: string) {
   const lambda: IAddGraphNode = {
     nodeId: v4(),
     category: 'Compute',
     service: 'Lambda',
     position: { x: 170, y: 0 },
-    terraform: { values: { function_name: name, package_type: 'Image' } },
+    terraform: { values: { function_name: name, package_type: 'Image', image_uri: lambdaStarterImage } },
   };
   const role: IAddGraphNode = {
     nodeId: v4(),
@@ -142,9 +144,9 @@ export const AWS_TEMPLATES: { [key: string]: ITemplate } = {
   },
   'Serverless API': {
     name: 'Serverless API',
-    description: 'IAM-authenticated HTTP API backed by DynamoDB. Add your Lambda image URI.',
+    description: 'IAM-authenticated HTTP API backed by DynamoDB.',
     pros: ['IAM-authenticated API', 'Table-scoped permissions'],
-    cons: ['Requires a Lambda container image'],
+    cons: ['Requires access to the configured ECR image'],
     graphBuilder() {
       const { lambda, role, executionRole } = lambdaWithRole('serverless-api');
       const api: IAddGraphNode = {
@@ -172,9 +174,9 @@ export const AWS_TEMPLATES: { [key: string]: ITemplate } = {
   },
   'Background Job Worker': {
     name: 'Background Job Worker',
-    description: 'Process messages from an SQS queue. Add your Lambda image URI.',
+    description: 'Process messages from an SQS queue.',
     pros: ['Queue-scoped permissions', 'Prewired event source mapping'],
-    cons: ['Requires a Lambda container image'],
+    cons: ['Requires access to the configured ECR image'],
     graphBuilder() {
       const { lambda, role, executionRole } = lambdaWithRole('background-job-worker');
       const queue: IAddGraphNode = {
@@ -193,9 +195,9 @@ export const AWS_TEMPLATES: { [key: string]: ITemplate } = {
   },
   'File Upload Processor': {
     name: 'File Upload Processor',
-    description: 'Process S3 uploads under incoming/. Add a Lambda image URI and bucket owner account ID.',
+    description: 'Process S3 uploads under incoming/. Enter the bucket owner account ID.',
     pros: ['Prefix-filtered notifications', 'Bucket-scoped invocation'],
-    cons: ['Requires a Lambda container image and bucket owner account ID'],
+    cons: ['Requires access to the configured ECR image and the bucket owner account ID'],
     graphBuilder() {
       const { lambda, role, executionRole } = lambdaWithRole('file-upload-processor');
       const bucket: IAddGraphNode = {

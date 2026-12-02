@@ -110,11 +110,11 @@ const appStarters = [
 for (const [title, file, expected] of appStarters) {
   const design = starterDesign(AWS_TEMPLATES[title]);
   const input = exportGraph(design, 'us-east-2');
-  assert.ok(compileGraph(input).errors.some(({ message }) => /container image URI/.test(message)));
-  const lambda = Object.values(input.nodes).find(({ service }) => service === 'Lambda');
-  lambda.settings = { ...lambda.settings, values: {
-    ...lambda.settings.values, image_uri: '123456789012.dkr.ecr.us-east-2.amazonaws.com/example:latest',
-  } };
+  const [lambdaId, lambda] = Object.entries(input.nodes).find(([, { service }]) => service === 'Lambda');
+  assert.equal(lambda.settings.values.image_uri, '123456789012.dkr.ecr.us-east-2.amazonaws.com/helloworld:v1');
+  const missingImage = { ...lambda, settings: { ...lambda.settings, values: { ...lambda.settings.values, image_uri: undefined } } };
+  const incomplete = { ...input, nodes: { ...input.nodes, [lambdaId]: missingImage } };
+  assert.ok(compileGraph(incomplete).errors.some(({ message }) => /container image URI/.test(message)));
   const upload = input.edges.find(({ relationship }) => relationship === 's3-object-created-invokes-lambda');
   if (upload) {
     assert.ok(compileGraph(input).errors.some(({ message }) => /owns the bucket/.test(message)));
