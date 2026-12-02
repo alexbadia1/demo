@@ -1,9 +1,4 @@
-import {
-  ISchemaTemplates,
-  IService,
-  IServicePair,
-} from '@/redux/designer/models';
-import _ from 'lodash';
+import type { ISchemaTemplates } from '@/redux/designer/models';
 
 const AWS_SCHEMAS: ISchemaTemplates = {
   'Security-Identity-Compliance': {
@@ -558,46 +553,11 @@ const AWS_SCHEMAS: ISchemaTemplates = {
           title: 'Build Directory',
           hint: 'Location of build files in your repository',
           type: 'string',
-          value: '/build',
+          value: 'build',
           required: false,
         },
       },
       neighbors: [],
-      onConnect: (mySchema: IService, targetSchema: IService) => {
-        const result: IServicePair = {};
-
-        if (targetSchema.id === 'CloudFront') {
-          targetSchema.config.bucket_name.value =
-            mySchema.config.bucket_name.value;
-          targetSchema.config.bucket_name.readonly = true;
-          result.target = targetSchema;
-        }
-
-        return result;
-      },
-      onDisconnect: (mySchema: IService, targetSchema: IService) => {
-        const result: IServicePair = {};
-
-        if (targetSchema.id === 'CloudFront') {
-          targetSchema.config.bucket_name.value = '';
-          targetSchema.config.bucket_name.readonly = false;
-          result.target = targetSchema;
-        }
-
-        return result;
-      },
-      onChange: (mySchema: IService, connectedSchema: IService) => {
-        const result: IServicePair = {};
-
-        if (connectedSchema.id === 'CloudFront') {
-          connectedSchema.config.bucket_name.value =
-            mySchema.config.bucket_name.value;
-          connectedSchema.config.bucket_name.readonly = true;
-          result.target = connectedSchema;
-        }
-
-        return result;
-      },
     },
     'File-Cache': {
       id: 'File-Cache',
@@ -783,17 +743,10 @@ const AWS_SCHEMAS: ISchemaTemplates = {
       },
       config: {
         name: {
-          title: 'Name',
-          hint: 'Name for your CloudFront distribution',
+          title: 'Distribution comment',
+          hint: 'Description shown in CloudFront',
           type: 'string',
           value: 'cloudfront',
-          required: true,
-        },
-        bucket_name: {
-          title: 'S3 Origin',
-          hint: 'Origin for your CloudFront distribution',
-          type: 'string',
-          value: 'bucket1',
           required: true,
         },
       },

@@ -1,4 +1,5 @@
 import { XYPosition } from "reactflow";
+import type { ExportSettings, GraphEdge } from '@/terraform/graph';
 
 export interface ISchemaTemplates {
   [key: string]: ICategory;
@@ -9,6 +10,8 @@ export interface ICategory {
 }
 
 export interface IService {
+  catalogKey?: string;
+  terraform?: ExportSettings;
   id: string;
   category: string;
   description: string;
@@ -23,14 +26,6 @@ export interface IService {
     [key: string]: any;
   };
   neighbors: Array<string>;
-  onConnect?: (mySchema: IService, targetSchema: IService) => IServicePair;
-  onDisconnect?: (mySchema: IService, targetSchema: IService) => IServicePair;
-  onChange?: (mySchema: IService, connectedSchema: IService) => IServicePair;
-}
-
-export interface IServicePair {
-  source?: IService;
-  target?: IService;
 }
 
 export enum NodeType {
@@ -57,7 +52,4 @@ export interface IGraphDragData {
   service: string;
 }
 
-export interface IGraphEdge {
-  source: string;
-  target: string;
-}
+export type IGraphEdge = GraphEdge;

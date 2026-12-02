@@ -31,6 +31,7 @@ export const AWS_TEMPLATES: { [key: string]: ITemplate } = {
           nodeId: v4(),
           category: 'Storage',
           service: 'Simple-Storage-Service',
+          terraform: { mode: 'website' },
         },
       ];
       const graphEdges: Array<IGraphEdge> = [];
@@ -51,15 +52,17 @@ export const AWS_TEMPLATES: { [key: string]: ITemplate } = {
           nodeId: CLOUDFRONT_ID,
           category: 'Networking-Content-Delivery',
           service: 'CloudFront',
+          terraform: { mode: 'cdn' },
         },
         {
           nodeId: S3_ID,
           category: 'Storage',
           service: 'Simple-Storage-Service',
+          terraform: { mode: 'website' },
         },
       ];
       const graphEdges: Array<IGraphEdge> = [
-        { source: S3_ID, target: CLOUDFRONT_ID },
+        { source: S3_ID, target: CLOUDFRONT_ID, bindings: [{ output: 'bucket_regional_domain_name', input: 'origin_domain_name' }] },
       ];
       return { graphNodes, graphEdges } as IGraphBuilder;
     },
@@ -84,21 +87,27 @@ export const AWS_TEMPLATES: { [key: string]: ITemplate } = {
           nodeId: ROUTE53_ID,
           category: 'Networking-Content-Delivery',
           service: 'Route-53',
+          terraform: { mode: 'alias' },
         },
         {
           nodeId: CLOUDFRONT_ID,
           category: 'Networking-Content-Delivery',
           service: 'CloudFront',
+          terraform: { mode: 'cdn' },
         },
         {
           nodeId: S3_ID,
           category: 'Storage',
           service: 'Simple-Storage-Service',
+          terraform: { mode: 'website' },
         },
       ];
       const graphEdges: Array<IGraphEdge> = [
-        { source: CLOUDFRONT_ID, target: ROUTE53_ID },
-        { source: S3_ID, target: CLOUDFRONT_ID },
+        { source: CLOUDFRONT_ID, target: ROUTE53_ID, bindings: [
+          { output: 'domain_name', input: 'alias_name' },
+          { output: 'hosted_zone_id', input: 'alias_zone_id' },
+        ] },
+        { source: S3_ID, target: CLOUDFRONT_ID, bindings: [{ output: 'bucket_regional_domain_name', input: 'origin_domain_name' }] },
       ];
       return { graphNodes, graphEdges } as IGraphBuilder;
     },

@@ -1,0 +1,624 @@
+{
+  "CodeGuru": [
+    "aws_codeguruprofiler_profiling_group"
+  ],
+  "Directory-Service": [
+    "aws_directory_service_directory"
+  ],
+  "Identity-and-Access-Management": [
+    "aws_iam_role",
+    "aws_iam_policy",
+    "aws_iam_group"
+  ],
+  "CloudHSM": [
+    "aws_cloudhsm_v2_cluster"
+  ],
+  "Verified-Permissions": [
+    "aws_verifiedpermissions_policy_store"
+  ],
+  "GuardDuty": [
+    "aws_guardduty_detector"
+  ],
+  "Detective": [
+    "aws_detective_graph"
+  ],
+  "Inspector": [
+    "aws_inspector2_enabler"
+  ],
+  "Signer": [
+    "aws_signer_signing_profile"
+  ],
+  "Key-Management-Service": [
+    "aws_kms_key",
+    "aws_kms_alias"
+  ],
+  "Firewall-Manager": [
+    "aws_fms_admin_account"
+  ],
+  "Audit-Manager": [
+    "aws_auditmanager_account_registration"
+  ],
+  "Network-Firewall": [
+    "aws_networkfirewall_rule_group",
+    "aws_networkfirewall_firewall_policy",
+    "aws_networkfirewall_firewall"
+  ],
+  "Secrets-Manager": [
+    "aws_secretsmanager_secret"
+  ],
+  "Macie": [
+    "aws_macie2_account"
+  ],
+  "Cognito": [
+    "aws_cognito_user_pool",
+    "aws_cognito_identity_pool",
+    "aws_cognito_user_pool_client"
+  ],
+  "Security-Hub": [
+    "aws_securityhub_account"
+  ],
+  "WAF": [
+    "aws_wafv2_web_acl",
+    "aws_wafv2_ip_set"
+  ],
+  "Private-Certificate-Authority": [
+    "aws_acmpca_certificate_authority"
+  ],
+  "Security-Lake": [
+    "aws_securitylake_data_lake"
+  ],
+  "Resource-Access-Manager": [
+    "aws_ram_resource_share"
+  ],
+  "IAM-Identity-Center": [
+    "aws_ssoadmin_permission_set"
+  ],
+  "Certificate-Manager": [
+    "aws_acm_certificate"
+  ],
+  "Pinpoint": [
+    "aws_pinpoint_app"
+  ],
+  "Simple-Email-Service": [
+    "aws_ses_domain_identity",
+    "aws_sesv2_email_identity"
+  ],
+  "Chime-Voice-Connector": [
+    "aws_chime_voice_connector"
+  ],
+  "WorkMail": [
+    "aws_workmail_organization"
+  ],
+  "Connect": [
+    "aws_connect_instance"
+  ],
+  "GameLift": [
+    "aws_gamelift_game_session_queue",
+    "aws_gamelift_alias"
+  ],
+  "WorkSpaces-Family": [
+    "aws_workspaces_directory"
+  ],
+  "AppStream": [
+    "aws_appstream_stack"
+  ],
+  "FSx-for-WFS": [
+    "aws_fsx_windows_file_system"
+  ],
+  "FSx-for-OpenZFS": [
+    "aws_fsx_openzfs_file_system"
+  ],
+  "Simple-Storage-Service": [
+    "aws_s3_bucket"
+  ],
+  "File-Cache": [
+    "aws_filecache_cache"
+  ],
+  "Backup": [
+    "aws_backup_vault",
+    "aws_backup_plan",
+    "aws_backup_selection"
+  ],
+  "FSx-for-NetApp-ONTAP": [
+    "aws_fsx_ontap_file_system"
+  ],
+  "FSx": [
+    "aws_fsx_lustre_file_system",
+    "aws_fsx_windows_file_system",
+    "aws_fsx_openzfs_file_system",
+    "aws_fsx_ontap_file_system"
+  ],
+  "FSx-for-Lustre": [
+    "aws_fsx_lustre_file_system"
+  ],
+  "EFS": [
+    "aws_efs_file_system",
+    "aws_efs_mount_target"
+  ],
+  "Storage-Gateway": [
+    "aws_storagegateway_gateway"
+  ],
+  "Simple-Storage-Service-Glacier": [
+    "aws_glacier_vault"
+  ],
+  "Elastic-Block-Store": [
+    "aws_ebs_volume",
+    "aws_ebs_snapshot"
+  ],
+  "S3-on-Outposts": [
+    "aws_s3control_bucket"
+  ],
+  "Client-VPN": [
+    "aws_ec2_client_vpn_endpoint"
+  ],
+  "Cloud-WAN": [
+    "aws_networkmanager_core_network",
+    "aws_networkmanager_global_network"
+  ],
+  "CloudFront": [
+    "aws_cloudfront_distribution"
+  ],
+  "private subnet": [
+    "aws_subnet"
+  ],
+  "public subnet": [
+    "aws_subnet"
+  ],
+  "Route-53": [
+    "aws_route53_zone",
+    "aws_route53_record"
+  ],
+  "Route-53 Route-Table": [
+    "aws_route_table"
+  ],
+  "Virtual-Private-Cloud": [
+    "aws_vpc",
+    "aws_internet_gateway",
+    "aws_nat_gateway",
+    "aws_security_group",
+    "aws_route_table"
+  ],
+  "VPC-Lattice": [
+    "aws_vpclattice_service_network",
+    "aws_vpclattice_service",
+    "aws_vpclattice_target_group"
+  ],
+  "Direct-Connect": [
+    "aws_dx_connection"
+  ],
+  "Verified-Access": [
+    "aws_verifiedaccess_instance",
+    "aws_verifiedaccess_group"
+  ],
+  "App-Mesh": [
+    "aws_appmesh_mesh"
+  ],
+  "Site-to-Site-VPN": [
+    "aws_vpn_gateway",
+    "aws_customer_gateway",
+    "aws_vpn_connection"
+  ],
+  "PrivateLink": [
+    "aws_vpc_endpoint",
+    "aws_vpc_endpoint_service"
+  ],
+  "Cloud-Map": [
+    "aws_service_discovery_private_dns_namespace",
+    "aws_service_discovery_service"
+  ],
+  "Transit-Gateway": [
+    "aws_ec2_transit_gateway",
+    "aws_ec2_transit_gateway_vpc_attachment"
+  ],
+  "Elastic-Load-Balancing": [
+    "aws_lb",
+    "aws_lb_target_group",
+    "aws_lb_listener"
+  ],
+  "Global-Accelerator": [
+    "aws_globalaccelerator_accelerator"
+  ],
+  "Kinesis-Data-Streams": [
+    "aws_kinesis_stream"
+  ],
+  "Redshift": [
+    "aws_redshift_cluster",
+    "aws_redshift_subnet_group"
+  ],
+  "Kinesis": [
+    "aws_kinesis_stream"
+  ],
+  "Kinesis-Video-Streams": [
+    "aws_kinesis_video_stream"
+  ],
+  "Managed-Streaming-for-Apache-Kafka": [
+    "aws_msk_cluster",
+    "aws_msk_configuration"
+  ],
+  "Athena": [
+    "aws_athena_workgroup",
+    "aws_athena_database"
+  ],
+  "CloudSearch": [
+    "aws_cloudsearch_domain"
+  ],
+  "Lake-Formation": [
+    "aws_lakeformation_resource"
+  ],
+  "QuickSight": [
+    "aws_quicksight_data_source",
+    "aws_quicksight_group"
+  ],
+  "Kinesis-Firehose": [
+    "aws_kinesis_firehose_delivery_stream"
+  ],
+  "DataZone": [
+    "aws_datazone_domain"
+  ],
+  "Clean-Rooms": [
+    "aws_cleanrooms_collaboration"
+  ],
+  "Glue": [
+    "aws_glue_catalog_database",
+    "aws_glue_job",
+    "aws_glue_crawler"
+  ],
+  "OpenSearch-Service": [
+    "aws_opensearch_domain",
+    "aws_opensearchserverless_collection"
+  ],
+  "EMR": [
+    "aws_emr_cluster",
+    "aws_emrserverless_application"
+  ],
+  "Glue-DataBrew": [
+    "aws_databrew_project",
+    "aws_databrew_dataset"
+  ],
+  "Keyspaces": [
+    "aws_keyspaces_keyspace",
+    "aws_keyspaces_table"
+  ],
+  "MemoryDB-for-Redis": [
+    "aws_memorydb_cluster",
+    "aws_memorydb_subnet_group"
+  ],
+  "Timestream": [
+    "aws_timestreamwrite_database",
+    "aws_timestreamwrite_table"
+  ],
+  "Neptune": [
+    "aws_neptune_cluster",
+    "aws_neptune_cluster_instance"
+  ],
+  "RDS": [
+    "aws_db_instance",
+    "aws_db_subnet_group",
+    "aws_db_parameter_group"
+  ],
+  "DynamoDB": [
+    "aws_dynamodb_table"
+  ],
+  "DocumentDB": [
+    "aws_docdb_cluster",
+    "aws_docdb_cluster_instance"
+  ],
+  "Aurora": [
+    "aws_rds_cluster",
+    "aws_rds_cluster_instance"
+  ],
+  "ElastiCache": [
+    "aws_elasticache_replication_group",
+    "aws_elasticache_subnet_group"
+  ],
+  "Database-Migration-Service": [
+    "aws_dms_replication_instance",
+    "aws_dms_endpoint",
+    "aws_dms_replication_subnet_group"
+  ],
+  "CodeCommit": [
+    "aws_codecommit_repository"
+  ],
+  "CodeArtifact": [
+    "aws_codeartifact_domain",
+    "aws_codeartifact_repository"
+  ],
+  "CodeDeploy": [
+    "aws_codedeploy_app",
+    "aws_codedeploy_deployment_group"
+  ],
+  "X-Ray": [
+    "aws_xray_group",
+    "aws_xray_sampling_rule"
+  ],
+  "CodePipeline": [
+    "aws_codepipeline"
+  ],
+  "CodeBuild": [
+    "aws_codebuild_project"
+  ],
+  "Cloud9": [
+    "aws_cloud9_environment_ec2"
+  ],
+  "IoT-TwinMaker": [
+    "aws_iottwinmaker_workspace"
+  ],
+  "IoT-Core": [
+    "aws_iot_thing",
+    "aws_iot_topic_rule",
+    "aws_iot_policy"
+  ],
+  "IoT-Device-Management": [
+    "aws_iot_thing_group"
+  ],
+  "IoT-Device-Defender": [
+    "aws_iot_security_profile"
+  ],
+  "IoT-Greengrass": [
+    "aws_greengrassv2_component_version",
+    "aws_greengrassv2_deployment"
+  ],
+  "IoT-SiteWise": [
+    "aws_iotsitewise_asset_model",
+    "aws_iotsitewise_asset"
+  ],
+  "Red-Hat-OpenShift-Service-on-AWS": [
+    "aws_rosa_cluster"
+  ],
+  "Elastic-Container-Service": [
+    "aws_ecs_cluster",
+    "aws_ecs_task_definition",
+    "aws_ecs_service"
+  ],
+  "Elastic-Kubernetes-Service": [
+    "aws_eks_cluster",
+    "aws_eks_node_group"
+  ],
+  "Elastic-Container-Registry": [
+    "aws_ecr_repository",
+    "aws_ecr_lifecycle_policy"
+  ],
+  "Fargate": [
+    "aws_ecs_task_definition",
+    "aws_ecs_service"
+  ],
+  "Elastic-Fabric-Adapter": [
+    "aws_network_interface"
+  ],
+  "Batch": [
+    "aws_batch_job_queue",
+    "aws_batch_compute_environment",
+    "aws_batch_job_definition"
+  ],
+  "EC2-Image-Builder": [
+    "aws_imagebuilder_image_recipe",
+    "aws_imagebuilder_image_pipeline"
+  ],
+  "EC2-Spot-Instance": [
+    "aws_spot_instance_request"
+  ],
+  "App-Runner": [
+    "aws_apprunner_service"
+  ],
+  "Compute-Optimizer": [
+    "aws_computeoptimizer_enrollment_status"
+  ],
+  "Lambda": [
+    "aws_lambda_function",
+    "aws_lambda_event_source_mapping",
+    "aws_lambda_permission"
+  ],
+  "EC2-Auto-Scaling": [
+    "aws_autoscaling_group",
+    "aws_launch_template"
+  ],
+  "Lightsail": [
+    "aws_lightsail_instance",
+    "aws_lightsail_bucket"
+  ],
+  "EC2": [
+    "aws_instance",
+    "aws_launch_template",
+    "aws_eip",
+    "aws_network_interface"
+  ],
+  "Elastic-Beanstalk": [
+    "aws_elastic_beanstalk_application",
+    "aws_elastic_beanstalk_environment"
+  ],
+  "Serverless-Application-Repository": [
+    "aws_serverlessapplicationrepository_cloudformation_stack"
+  ],
+  "Application-Auto-Scaling": [
+    "aws_appautoscaling_target",
+    "aws_appautoscaling_policy"
+  ],
+  "Budgets": [
+    "aws_budgets_budget"
+  ],
+  "Billing-Conductor": [
+    "aws_billingconductor_billing_group"
+  ],
+  "Cost-and-Usage-Report": [
+    "aws_cur_report_definition"
+  ],
+  "Resilience-Hub": [
+    "aws_resiliencehub_resiliency_policy"
+  ],
+  "CloudWatch": [
+    "aws_cloudwatch_log_group",
+    "aws_cloudwatch_metric_alarm",
+    "aws_cloudwatch_dashboard"
+  ],
+  "Resource-Explorer": [
+    "aws_resourceexplorer2_index",
+    "aws_resourceexplorer2_view"
+  ],
+  "Proton": [
+    "aws_proton_environment_template",
+    "aws_proton_service_template"
+  ],
+  "AppConfig": [
+    "aws_appconfig_application",
+    "aws_appconfig_environment",
+    "aws_appconfig_configuration_profile"
+  ],
+  "License-Manager": [
+    "aws_licensemanager_license_configuration"
+  ],
+  "Systems-Manager": [
+    "aws_ssm_parameter",
+    "aws_ssm_document",
+    "aws_ssm_maintenance_window"
+  ],
+  "Fault-Injection-Simulator": [
+    "aws_fis_experiment_template"
+  ],
+  "Managed-Grafana": [
+    "aws_grafana_workspace"
+  ],
+  "CloudFormation": [
+    "aws_cloudformation_stack",
+    "aws_cloudformation_stack_set"
+  ],
+  "Config": [
+    "aws_config_configuration_recorder",
+    "aws_config_config_rule"
+  ],
+  "Organizations": [
+    "aws_organizations_organizational_unit",
+    "aws_organizations_policy"
+  ],
+  "Managed-Service-for-Prometheus": [
+    "aws_prometheus_workspace"
+  ],
+  "CloudTrail": [
+    "aws_cloudtrail"
+  ],
+  "Service-Catalog": [
+    "aws_servicecatalog_portfolio",
+    "aws_servicecatalog_product"
+  ],
+  "Chatbot": [
+    "aws_chatbot_slack_channel_configuration"
+  ],
+  "Auto-Scaling": [
+    "aws_autoscaling_group",
+    "aws_autoscaling_policy"
+  ],
+  "Elemental-MediaConnect": [
+    "aws_mediaconnect_flow"
+  ],
+  "Elemental-MediaStore": [
+    "aws_mediastore_container"
+  ],
+  "Elemental-MediaConvert": [
+    "aws_media_convert_queue"
+  ],
+  "Elemental-MediaPackage": [
+    "aws_media_package_channel"
+  ],
+  "Elemental-MediaTailor": [
+    "aws_mediatailor_playback_configuration"
+  ],
+  "Elemental-MediaLive": [
+    "aws_medialive_input",
+    "aws_medialive_channel"
+  ],
+  "Interactive-Video-Service": [
+    "aws_ivs_channel",
+    "aws_ivs_recording_configuration"
+  ],
+  "Personalize": [
+    "aws_personalize_dataset_group",
+    "aws_personalize_schema"
+  ],
+  "Rekognition": [
+    "aws_rekognition_collection"
+  ],
+  "Transcribe": [
+    "aws_transcribe_vocabulary"
+  ],
+  "Lex": [
+    "aws_lexv2models_bot",
+    "aws_lexv2models_bot_locale"
+  ],
+  "SageMaker": [
+    "aws_sagemaker_model",
+    "aws_sagemaker_domain",
+    "aws_sagemaker_workteam",
+    "aws_sagemaker_endpoint_configuration"
+  ],
+  "HealthLake": [
+    "aws_healthlake_fhir_datastore"
+  ],
+  "Kendra": [
+    "aws_kendra_index",
+    "aws_kendra_data_source"
+  ],
+  "Omics": [
+    "aws_omics_sequence_store",
+    "aws_omics_workflow"
+  ],
+  "DevOps-Guru": [
+    "aws_devopsguru_resource_collection"
+  ],
+  "Transfer-Family": [
+    "aws_transfer_server",
+    "aws_transfer_user"
+  ],
+  "DataSync": [
+    "aws_datasync_location_s3",
+    "aws_datasync_task"
+  ],
+  "AppFlow": [
+    "aws_appflow_flow"
+  ],
+  "MQ": [
+    "aws_mq_broker"
+  ],
+  "Managed-Workflows-for-Apache-Airflow": [
+    "aws_mwaa_environment"
+  ],
+  "API-Gateway": [
+    "aws_apigatewayv2_api",
+    "aws_apigatewayv2_integration",
+    "aws_apigatewayv2_route",
+    "aws_api_gateway_rest_api"
+  ],
+  "AppSync": [
+    "aws_appsync_graphql_api",
+    "aws_appsync_datasource"
+  ],
+  "Step-Functions": [
+    "aws_sfn_state_machine"
+  ],
+  "Express-Workflows": [
+    "aws_sfn_state_machine"
+  ],
+  "Simple-Queue-Service": [
+    "aws_sqs_queue"
+  ],
+  "Simple-Notification-Service": [
+    "aws_sns_topic",
+    "aws_sns_topic_subscription"
+  ],
+  "EventBridge": [
+    "aws_cloudwatch_event_bus",
+    "aws_cloudwatch_event_rule",
+    "aws_cloudwatch_event_target",
+    "aws_scheduler_schedule"
+  ],
+  "Device-Farm": [
+    "aws_devicefarm_project"
+  ],
+  "Amplify": [
+    "aws_amplify_app",
+    "aws_amplify_branch"
+  ],
+  "Location-Service": [
+    "aws_location_map",
+    "aws_location_geofence_collection",
+    "aws_location_tracker"
+  ]
+}

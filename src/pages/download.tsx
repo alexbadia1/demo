@@ -1,137 +1,96 @@
-import React, { useEffect, useState } from "react";
-import Image from "next/image";
-import { useAppSelector } from "@/redux/hooks";
-import { getGraph } from "@/redux/designer/slice/graphSlice";
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useAppSelector } from '@/redux/hooks';
+import { exportGraph, getGraph } from '@/redux/designer/slice/graphSlice';
 
-function downloadTerraformFile(terraformCode: string) {
-  // Create a Blob object with Terraform code and the specific type
-  const blob = new Blob([terraformCode], { type: "text/plain" });
+interface Diagnostic {
+  message: string;
+  nodeId?: string;
+  edge?: string;
+}
 
-  // Generate a temporary URL for the Blob object
-  const url = URL.createObjectURL(blob);
-
-  return url;
+interface ExportResult {
+  terraformConfig?: string;
+  errors?: Diagnostic[];
+  omitted?: Diagnostic[];
+  included?: Diagnostic[];
 }
 
 export default function TerraformConfigPage() {
-  const [terraformURL, setTerraformURL] = useState("");
   const graph = useAppSelector(getGraph);
+  const [region, setRegion] = useState('us-east-2');
+  const [submitted, setSubmitted] = useState({ region });
+  const [result, setResult] = useState<ExportResult>();
+  const [downloadURL, setDownloadURL] = useState<string>();
 
   useEffect(() => {
-    fetch("/api/terraform", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        graphServices: graph.graphNodes,
-        graphEdges: graph.graphEdges
-      }),
-    })
-      .then((response) => response.json())
-      .then((data) =>
-        setTerraformURL(downloadTerraformFile(data.terraformConfig))
-      );
-  }, []);
+    const controller = new AbortController();
+    setResult(undefined);
+    void fetch('/api/terraform', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(exportGraph(graph, submitted.region)),
+      signal: controller.signal,
+    }).then(async (response) => {
+      const data: ExportResult = await response.json();
+      if (!controller.signal.aborted) setResult(response.ok || data.errors?.length ? data : {
+        errors: [{ message: 'Terraform export failed' }],
+      });
+    }).catch(() => {
+      if (!controller.signal.aborted) setResult({ errors: [{ message: 'Could not reach the Terraform exporter' }] });
+    });
+    return () => controller.abort();
+  }, [graph, submitted]);
+
+  useEffect(() => {
+    if (!result?.terraformConfig) {
+      setDownloadURL(undefined);
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([result.terraformConfig], { type: 'text/plain' }));
+    setDownloadURL(url);
+    return () => URL.revokeObjectURL(url);
+  }, [result]);
+
+  function message(item: Diagnostic) {
+    const node = item.nodeId ? graph.graphNodes[item.nodeId] : undefined;
+    return [node ? node.id + ' (' + item.nodeId!.slice(0, 8) + ')' : item.nodeId ?? item.edge, item.message]
+      .filter(Boolean).join(' · ');
+  }
 
   return (
-    <>
-      <div className="flex justify-center">
-        <h1 className="font-custom text-white mt-36 mb-16 text-5xl">
-          Deploy your Architecture
-        </h1>
-      </div>
-      <main className="flex items-center font-customlight justify-center mt-4">
-        <div className="grid text-white grid-cols-2 p-4">
-          <div>
-            <h2 className="text-3xl font-bold mb-4">Step 1:</h2>
-            <a href={terraformURL} download="main.tf">
-              <Image
-                src="/images/downloadbtn.png"
-                alt="Download"
-                width={400}
-                height={400}
-              />
-            </a>
-          </div>
-
-          <div>
-            <div className="mb-8">
-              <h2 className="text-3xl font-bold">Step 2. Set up AWS</h2>
-              <ul className="list-disc list-inside">
-                <li className="mt-2">
-                  <a
-                    href="https://portal.aws.amazon.com/billing/signup"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-spurple"
-                  >
-                    Create AWS account
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-quickstart.html"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-spurple"
-                  >
-                    Install AWS CLI
-                  </a>
-                </li>
-                <li>
-                  Run{" "}
-                  <code className="text-spurple bg-blockgrey p-1">
-                    aws configure sso
-                  </code>{" "}
-                  to login
-                </li>
-              </ul>
-            </div>
-            <div className="mb-8">
-              <h2 className="text-3xl font-bold">Step 3. Set up Terraform</h2>
-              <ul className="list-disc list-inside">
-                <li className="mt-2">
-                  <a
-                    href="https://learn.hashicorp.com/tutorials/terraform/install-cli"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-spurple"
-                  >
-                    Install Terraform CLI
-                  </a>
-                </li>
-                <li>Download Terraform file (Step 1)</li>
-              </ul>
-            </div>
-            <div>
-              <h2 className="text-3xl font-bold">
-                Step 4. Apply Terraform Configuration
-              </h2>
-              <ul className="list-disc list-inside">
-                <li className="mt-2">
-                  Run{" "}
-                  <code className="text-spurple bg-blockgrey p-1">
-                    terraform init
-                  </code>{" "}
-                  (with tf file in root directory)
-                </li>
-                <li>
-                  Run{" "}
-                  <code className="text-spurple bg-blockgrey p-1">
-                    terraform apply
-                  </code>{" "}
-                  (with tf file in root directory)
-                </li>
-                <li>
-                  For Route53 - Link your domain to your hosted zone using the
-                  name server
-                </li>
-              </ul>
-            </div>
-          </div>
+    <main className="max-w-4xl mx-auto p-8 space-y-6 text-white font-customlight">
+      <Link href="/designer" className="text-spurple underline">Back to designer</Link>
+      <h1 className="font-custom text-4xl">Export Terraform</h1>
+      <form className="flex items-end gap-3" onSubmit={(event) => { event.preventDefault(); setSubmitted({ region: region.trim() }); }}>
+        <label className="flex flex-col gap-1">
+          AWS region
+          <input required value={region} onChange={(event) => setRegion(event.target.value)}
+            className="bg-blockgrey border border-bordergrey rounded p-2" />
+        </label>
+        <button className="bg-blockgrey border border-bordergrey rounded p-2" type="submit">Generate Terraform</button>
+      </form>
+      {!result && <p role="status">Generating Terraform…</p>}
+      {!!result?.errors?.length && <section role="alert" className="text-red-300">
+        <h2 className="font-bold">Resolve these issues before exporting</h2>
+        <ul className="list-disc pl-5">{result.errors.map((item, index) => <li key={index}>{message(item)}</li>)}</ul>
+      </section>}
+      {!!result?.omitted?.length && <section>
+        <h2 className="font-bold">Diagram-only nodes omitted</h2>
+        <ul className="list-disc pl-5">{result.omitted.map((item, index) => <li key={index}>{message(item)}</li>)}</ul>
+      </section>}
+      {result?.terraformConfig && downloadURL && region.trim() === submitted.region && <>
+        <a href={downloadURL} download="main.tf" className="inline-block bg-stratusPurple rounded px-4 py-2">Download main.tf</a>
+        <div>
+          <h2 className="font-bold">Check the deployment from your project directory</h2>
+          <p>Configure AWS credentials, then run <code>terraform init</code>, <code>terraform validate</code>, and <code>terraform plan</code>.</p>
         </div>
-      </main>
-    </>
+        {!!result.included?.length && <details>
+          <summary>Exported nodes ({result.included.length})</summary>
+          <ul className="list-disc pl-5">{result.included.map((item) => <li key={item.nodeId}>{message(item)}</li>)}</ul>
+        </details>}
+        <pre aria-label="Terraform preview" className="overflow-auto max-h-96 bg-blockgrey p-4 rounded text-sm">{result.terraformConfig}</pre>
+      </>}
+    </main>
   );
 }

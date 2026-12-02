@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test": "node scripts/test-terraform.cjs",
+    "test:terraform": "node scripts/validate-terraform.cjs",
     "tailwindcss": "tailwindcss -i ./styles/tailwind.css -o ./styles/globals.css"
   },
   "dependencies": {

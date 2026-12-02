@@ -22,6 +22,7 @@ import {
   addGraphEdge,
   addGraphNode,
   getFocusedNodeId,
+  getGraph,
   removeFocusedNodeId,
   removeGraphEdge,
   removeGraphNode,
@@ -48,6 +49,14 @@ function Graph({ initialNodes, initialEdges }: IGraphProps) {
   // Redux hooks
   const dispatch = useAppDispatch();
   const focusedNodeId = useAppSelector(getFocusedNodeId);
+  const graphEdges = useAppSelector(getGraph).graphEdges;
+  const displayedEdges = edges.map((edge) => {
+    const relationship = graphEdges[JSON.stringify([edge.source, edge.target])]?.relationship;
+    if (!relationship || relationship === 'visual') return edge;
+    const field = relationship.includes(':') ? relationship.split(':').at(-1) : undefined;
+    const label = field ? field.replace(/_/g, ' ') : relationship.replace(/-/g, ' ');
+    return { ...edge, label };
+  });
 
   //
   // DOM Event Handlers
@@ -134,7 +143,9 @@ function Graph({ initialNodes, initialEdges }: IGraphProps) {
   //
 
   const onConnect = (connection: Connection) => {
-    setEdges((eds: any) => addEdge(connection, eds));
+    if (edges.some((edge) => edge.source === connection.source && edge.target === connection.target)) return;
+    setEdges((eds) => addEdge(connection, eds));
+    if (connection.target) dispatch(setFocusedNodeId(connection.target));
     dispatch(
       addGraphEdge({
         source: connection.source as string,
@@ -161,7 +172,7 @@ function Graph({ initialNodes, initialEdges }: IGraphProps) {
       <div className="reactflow-wrapper h-full w-full" ref={reactFlowWrapper}>
         <ReactFlow
           nodes={nodes}
-          edges={edges}
+          edges={displayedEdges}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}

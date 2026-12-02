@@ -20,7 +20,7 @@ function Diagram() {
         data: { 
           label: initialGraphNodes[nodeId].id, 
           category: initialGraphNodes[nodeId].category,
-          service: initialGraphNodes[nodeId].id,
+          service: initialGraphNodes[nodeId].catalogKey ?? initialGraphNodes[nodeId].id,
         } as IGraphNodeData,
       })
   );
@@ -29,6 +29,8 @@ function Diagram() {
         id: edgeId,
         source: initialGraphEdges[edgeId].source,
         target: initialGraphEdges[edgeId].target,
+        sourceHandle: 'right',
+        targetHandle: 'left',
         type: 'step'
       })
   );

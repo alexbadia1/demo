@@ -1,4 +1,5 @@
 import { IService } from "./models";
+import type { ExportSettings } from "@/terraform/graph";
 
 export type PayloadArgs = {};
 
@@ -10,6 +11,7 @@ export interface IAddGraphNode extends PayloadArgs {
   nodeId: string;
   category: string;
   service: string;
+  terraform?: ExportSettings;
 }
 
 export interface IUpdateGraphNode extends PayloadArgs {

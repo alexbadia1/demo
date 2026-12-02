@@ -1,158 +1,80 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { RootState } from '../../store';
-import { IGraphEdge, IService, IServicePair } from '../models';
-import { IAddGraphNode, IUpdateGraphNode } from '../payload';
+import type { RootState } from '../../store';
+import type { IGraphEdge, IService } from '../models';
+import type { IAddGraphNode, IUpdateGraphNode } from '../payload';
+import type { ExportGraph } from '@/terraform/graph';
 import AWS_SCHEMAS from '@/schema/aws/schema';
 import _ from 'lodash';
 
-export type GraphState = {
+export interface GraphState {
   focusedNodeId: string | null;
   graphNodes: Record<string, IService>;
   graphEdges: Record<string, IGraphEdge>;
-};
+}
+
+const initialState: GraphState = { focusedNodeId: null, graphNodes: {}, graphEdges: {} };
+const edgeKey = ({ source, target }: IGraphEdge) => JSON.stringify([source, target]);
 
 export const graphSlice = createSlice({
   name: 'graph',
-  initialState: {
-    focusedNodeId: null as string | null,
-    graphNodes: {} as Record<string, IService>,
-    graphEdges: {} as Record<string, IGraphEdge>,
-  } as GraphState,
+  initialState,
   reducers: {
-    setFocusedNodeId: (state: GraphState, action: PayloadAction<string>) => {
-      if (!state.graphNodes[action.payload]) {
-        console.warn('[setFocusedNodeId] Not found', action.payload);
-        return;
-      }
-      state.focusedNodeId = action.payload;
+    setFocusedNodeId: (state, action: PayloadAction<string>) => {
+      if (state.graphNodes[action.payload]) state.focusedNodeId = action.payload;
     },
-    removeFocusedNodeId: (state: GraphState) => {
+    removeFocusedNodeId: (state) => {
       state.focusedNodeId = null;
     },
-    addGraphNode: (state: GraphState, action: PayloadAction<IAddGraphNode>) => {
-      const template = _.cloneDeep(
-        AWS_SCHEMAS?.[action.payload.category]?.[action.payload.service]
-      );
-      delete template.onConnect;
-      delete template.onDisconnect;
-      delete template.onChange;
-      if (!template) {
-        console.warn('[addGraphNode] Not found', action.payload);
-      }
-      state.graphNodes[action.payload.nodeId] = template;
+    addGraphNode: (state, action: PayloadAction<IAddGraphNode>) => {
+      const { category, service, nodeId, terraform } = action.payload;
+      const template = AWS_SCHEMAS[category]?.[service];
+      if (!template) return;
+      state.graphNodes[nodeId] = { ..._.cloneDeep(template), catalogKey: service, ...(terraform ? { terraform } : {}) };
     },
-    updateGraphNode: (
-      state: GraphState,
-      action: PayloadAction<IUpdateGraphNode>
-    ) => {
-      if (!state.graphNodes[action.payload.nodeId]) {
-        console.warn('[updateGraphNode] Not found', action.payload.nodeId);
-        return;
-      }
-      const sourceId: string = action.payload.nodeId;
-      state.graphNodes[sourceId] = action.payload.updatedSchema;
-
-      state.graphNodes[sourceId].neighbors.forEach((neighborId) => {
-        const sourceCategory: string | undefined =
-          state.graphNodes[sourceId]?.category;
-        const sourceService: string | undefined =
-          state.graphNodes[sourceId]?.id;
-
-        const result: IServicePair =
-          AWS_SCHEMAS[sourceCategory]?.[sourceService]?.onChange?.(
-            action.payload.updatedSchema,
-            _.cloneDeep(state.graphNodes[neighborId])
-          ) ?? ({} as IServicePair);
-        
-        if (result.source) {
-          state.graphNodes[sourceId] = result.source;
-        }
-
-        if (result.target) {
-          state.graphNodes[neighborId] = result.target;
-        }
-      });
+    updateGraphNode: (state, action: PayloadAction<IUpdateGraphNode>) => {
+      const { nodeId, updatedSchema } = action.payload;
+      if (state.graphNodes[nodeId]) state.graphNodes[nodeId] = updatedSchema;
     },
-    removeGraphNode: (state: GraphState, action: PayloadAction<string>) => {
+    removeGraphNode: (state, action: PayloadAction<string>) => {
       delete state.graphNodes[action.payload];
-    },
-    addGraphEdge: (state: GraphState, action: PayloadAction<IGraphEdge>) => {
-      const sourceId = action.payload.source;
-      const targetId = action.payload.target;
-      state.graphEdges[`${sourceId}-${targetId}`] = action.payload;
-      state.graphNodes[sourceId].neighbors = [
-        ...state.graphNodes[sourceId].neighbors,
-        targetId,
-      ];
-
-      const sourceCategory: string | undefined =
-        state.graphNodes[sourceId]?.category;
-      const sourceService: string | undefined = state.graphNodes[sourceId]?.id;
-
-      const result: IServicePair =
-        AWS_SCHEMAS[sourceCategory]?.[sourceService]?.onConnect?.(
-          _.cloneDeep(state.graphNodes[sourceId]),
-          _.cloneDeep(state.graphNodes[targetId])
-        ) ?? ({} as IServicePair);
-
-      if (result.source) {
-        state.graphNodes[sourceId] = result.source;
-      }
-
-      if (result.target) {
-        state.graphNodes[targetId] = result.target;
+      if (state.focusedNodeId === action.payload) state.focusedNodeId = null;
+      for (const [key, edge] of Object.entries(state.graphEdges)) {
+        if (edge.source === action.payload || edge.target === action.payload) delete state.graphEdges[key];
       }
     },
-    removeGraphEdge: (state: GraphState, action: PayloadAction<IGraphEdge>) => {
-      const sourceId = action.payload.source;
-      const targetId = action.payload.target;
-      delete state.graphEdges[
-        `${action.payload.source}-${action.payload.target}`
-      ];
-      state.graphNodes[sourceId].neighbors = [
-        ...state.graphNodes[sourceId].neighbors,
-      ].filter((neighbor) => neighbor !== targetId);
-
-      const sourceCategory: string | undefined =
-        state.graphNodes[sourceId]?.category;
-      const sourceService: string | undefined = state.graphNodes[sourceId]?.id;
-
-      const result: IServicePair =
-        AWS_SCHEMAS[sourceCategory]?.[sourceService]?.onDisconnect?.(
-          _.cloneDeep(state.graphNodes[sourceId]),
-          _.cloneDeep(state.graphNodes[targetId])
-        ) ?? ({} as IServicePair);
-
-      if (result.source) {
-        state.graphNodes[sourceId] = result.source;
-      }
-
-      if (result.target) {
-        state.graphNodes[targetId] = result.target;
-      }
+    addGraphEdge: (state, action: PayloadAction<IGraphEdge>) => {
+      const edge = action.payload;
+      if (state.graphNodes[edge.source] && state.graphNodes[edge.target]) state.graphEdges[edgeKey(edge)] = edge;
     },
-    reset: () => {
-      return { focusedNodeId: null, graphNodes: {}, graphEdges: {} };
+    removeGraphEdge: (state, action: PayloadAction<IGraphEdge>) => {
+      delete state.graphEdges[edgeKey(action.payload)];
     },
+    reset: () => initialState,
   },
-  extraReducers: () => {},
 });
 
 export const {
-  setFocusedNodeId,
-  removeFocusedNodeId,
-  addGraphNode,
-  updateGraphNode,
-  removeGraphNode,
-  addGraphEdge,
-  removeGraphEdge,
-  reset,
+  setFocusedNodeId, removeFocusedNodeId, addGraphNode, updateGraphNode,
+  removeGraphNode, addGraphEdge, removeGraphEdge, reset,
 } = graphSlice.actions;
 
 export const getFocusedNodeId = (state: RootState) => state.graph.focusedNodeId;
 export const getFocusedSchema = (state: RootState) =>
-  state.graph.focusedNodeId &&
-  state.graph.graphNodes[state.graph.focusedNodeId];
+  state.graph.focusedNodeId ? state.graph.graphNodes[state.graph.focusedNodeId] : undefined;
 export const getGraph = (state: RootState) => state.graph;
-
 export const graphReducer = graphSlice.reducer;
+
+export function exportGraph(graph: GraphState, region: string): ExportGraph {
+  return {
+    version: 1,
+    region,
+    nodes: Object.fromEntries(Object.entries(graph.graphNodes).map(([id, node]) => [id, {
+      category: node.category,
+      service: node.catalogKey ?? node.id,
+      settings: node.terraform,
+      legacyConfig: node.config,
+      legacyDeploy: node.deploy,
+    }])),
+    edges: Object.values(graph.graphEdges),
+  };
+}
